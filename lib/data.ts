@@ -178,6 +178,7 @@ async function loadBrowsePerformances(): Promise<Performance[]> {
 }
 
 export const INITIAL_CATALOG_BATCH_SIZE = 12;
+export const MAX_CATALOG_BATCH_SIZE = 60;
 
 export type BrowsePerformancePage = {
   performances: Performance[];
@@ -204,7 +205,7 @@ export async function getBrowsePerformancePage(
   limit = INITIAL_CATALOG_BATCH_SIZE,
 ): Promise<BrowsePerformancePage> {
   const safeOffset = Math.max(0, Math.floor(offset));
-  const safeLimit = Math.min(24, Math.max(1, Math.floor(limit)));
+  const safeLimit = Math.min(MAX_CATALOG_BATCH_SIZE, Math.max(1, Math.floor(limit)));
   const supabase = createPublicClient();
   const [performancesResult, routeRowsResult] = await Promise.all([
     supabase

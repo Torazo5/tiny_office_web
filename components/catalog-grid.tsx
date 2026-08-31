@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { saveBrowseCatalogCount } from "@/app/browse-actions";
 import { PerformanceCard } from "@/components/performance-card";
 import { trackEvent } from "@/components/analytics";
 import type { Performance, PlaylistSummary } from "@/lib/types";
@@ -20,12 +21,14 @@ export function CatalogGrid({
   initialPerformances,
   initialNextOffset,
   initialHasMore,
+  restoreTargetCount,
   playlists,
   isSignedIn,
 }: {
   initialPerformances: Performance[];
   initialNextOffset: number;
   initialHasMore: boolean;
+  restoreTargetCount: number;
   playlists: PlaylistSummary[];
   isSignedIn: boolean;
 }) {
@@ -35,7 +38,7 @@ export function CatalogGrid({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function loadMore() {
+  const loadMore = useCallback(async ({ restoring = false } = {}) => {
     setIsLoading(true);
     setError(null);
     try {
@@ -52,13 +55,23 @@ export function CatalogGrid({
       });
       setNextOffset(page.nextOffset);
       setHasMore(page.hasMore);
-      trackEvent({ eventName: "catalog_load_more", source: "catalog_grid", loadMorePage: Math.floor(nextOffset / 12) + 1 });
+      if (isSignedIn && !restoring) {
+        void saveBrowseCatalogCount(page.nextOffset).catch(() => undefined);
+      }
+      if (!restoring) {
+        trackEvent({ eventName: "catalog_load_more", source: "catalog_grid", loadMorePage: Math.floor(nextOffset / 12) + 1 });
+      }
     } catch {
       setError("Couldn’t load more performances. Check your connection and try again.");
     } finally {
       setIsLoading(false);
     }
-  }
+  }, [isSignedIn, nextOffset]);
+
+  useEffect(() => {
+    if (!hasMore || isLoading || performances.length >= restoreTargetCount) return;
+    void loadMore({ restoring: true });
+  }, [hasMore, isLoading, loadMore, performances.length, restoreTargetCount]);
 
   return (
     <>

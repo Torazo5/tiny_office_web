@@ -4,7 +4,11 @@ import { CatalogGrid } from "@/components/catalog-grid";
 import { AnalyticsOnMount } from "@/components/analytics";
 import { PerformanceCard } from "@/components/performance-card";
 import { getCurrentUser } from "@/lib/auth";
-import { getBrowsePerformancePage, getPerformances, getPlaylists } from "@/lib/data";
+import {
+  MAX_INITIAL_BROWSE_CATALOG_COUNT,
+  getBrowseCatalogCount,
+} from "@/lib/browse-catalog-preferences";
+import { INITIAL_CATALOG_BATCH_SIZE, getBrowsePerformancePage, getPerformances, getPlaylists } from "@/lib/data";
 import { fuzzySearch } from "@/lib/fuzzy-search";
 
 export default async function BrowsePage({
@@ -14,11 +18,15 @@ export default async function BrowsePage({
 }) {
   const { q } = await searchParams;
   const query = q?.trim() ?? "";
-  const [catalogPage, searchPerformances, playlists, user] = await Promise.all([
-    query ? Promise.resolve(null) : getBrowsePerformancePage(),
+  const user = await getCurrentUser();
+  const restoreTargetCount = !query && user
+    ? await getBrowseCatalogCount(user.id)
+    : INITIAL_CATALOG_BATCH_SIZE;
+  const catalogLimit = Math.min(restoreTargetCount, MAX_INITIAL_BROWSE_CATALOG_COUNT);
+  const [catalogPage, searchPerformances, playlists] = await Promise.all([
+    query ? Promise.resolve(null) : getBrowsePerformancePage(0, catalogLimit),
     query ? getPerformances() : Promise.resolve(null),
     getPlaylists(),
-    getCurrentUser(),
   ]);
   const videoPlaylists = user
     ? playlists.filter((playlist) => playlist.ownerId === user.id && playlist.type === "videos")
@@ -76,6 +84,7 @@ export default async function BrowsePage({
             initialPerformances={catalogPage.performances}
             initialNextOffset={catalogPage.nextOffset}
             initialHasMore={catalogPage.hasMore}
+            restoreTargetCount={restoreTargetCount}
             playlists={videoPlaylists}
             isSignedIn={Boolean(user)}
           />
