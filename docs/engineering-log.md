@@ -769,6 +769,22 @@ tokens, personal data, or full environment-variable values.
 - **Verification:** `git diff --check` passed; the build did not reach the
   application compilation phase in this shell.
 
+### 2026-08-31 — Production build blocked by Turbopack process restriction
+
+- **Symptom and impact:** `npm run build` could not complete, preventing
+  production-build validation of the current application state.
+- **Root cause / evidence:** Next.js 16.3.0 Turbopack failed while processing
+  `app/globals.css`; both sandboxed and elevated executions reported
+  `creating new process`, `binding to a port`, and `Operation not permitted
+  (os error 1)`.
+- **Systems and files:** Next.js/Turbopack build runtime and
+  `app/globals.css`.
+- **Resolution / next action:** Run the build in an environment that permits
+  Turbopack's local helper process and port binding; investigate the runtime
+  policy if the failure reproduces there.
+- **Verification:** Retried `npm run build` with elevated execution; both
+  attempts failed with the same error before application compilation finished.
+
 ### 2026-08-09 — Ground-truth save result type-check failure
 
 - **Symptom and impact:** The deployment build compiled the application but
