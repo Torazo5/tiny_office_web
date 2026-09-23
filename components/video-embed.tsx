@@ -8,7 +8,7 @@ import { PlayerControls } from "@/components/player-controls";
 import { PlaybackCustomizer } from "@/components/playback-customizer";
 import { usePlayer } from "@/components/player-context";
 import { findOnlySongModeAction } from "@/lib/only-song-mode";
-import { chooseAutoplayVideoId } from "@/lib/autoplay";
+import { chooseAutoplayVideoId, type AutoplayCandidate } from "@/lib/autoplay";
 import {
   equalPowerFadeGain,
   fadeDurationFromCurrentTime,
@@ -28,6 +28,12 @@ const YOUTUBE_PLAYER_PLAYING = 1;
 const YOUTUBE_PLAYER_BUFFERING = 3;
 const YOUTUBE_PLAYER_ENDED = 0;
 
+function autoplayHref(nextVideoId: string, onlySongs: boolean) {
+  const query = new URLSearchParams({ autoplay: "1" });
+  if (onlySongs) query.set("only_songs", "1");
+  return `/video/${encodeURIComponent(nextVideoId)}?${query.toString()}`;
+}
+
 /**
  * A stable YouTube iframe that the IFrame Player API seeks in place. Calling
  * `seekTo` preserves YouTube's existing paused or playing state, so clicking
@@ -37,11 +43,13 @@ export function VideoEmbed({
   videoId,
   duration,
   autoplayVideoIds,
+  autoplayCandidates,
   shouldAutoplay,
 }: {
   videoId: string;
   duration: number;
   autoplayVideoIds: string[];
+  autoplayCandidates: AutoplayCandidate[];
   shouldAutoplay: boolean;
 }) {
   const {
@@ -78,6 +86,7 @@ export function VideoEmbed({
   const onlySongModeRef = useRef(onlySongMode);
   const autoplayEnabledRef = useRef(autoplayEnabled);
   const shouldAutoplayRef = useRef(shouldAutoplay);
+  const nextAutoplayVideoIdRef = useRef<string | null>(null);
   const playAnotherVideoRef = useRef<() => void>(() => undefined);
   const [isPlayerReady, setIsPlayerReady] = useState(false);
   const [playerState, setPlayerState] = useState<number | null>(null);
@@ -97,6 +106,13 @@ export function VideoEmbed({
     autoplayEnabledRef.current = autoplayEnabled;
   }, [autoplayEnabled]);
 
+  useEffect(() => {
+    const nextVideoId = chooseAutoplayVideoId(autoplayCandidates, videoId)
+      ?? chooseAutoplayVideoId(autoplayVideoIds, videoId);
+    nextAutoplayVideoIdRef.current = nextVideoId;
+    if (nextVideoId) router.prefetch(autoplayHref(nextVideoId, onlySongMode));
+  }, [autoplayCandidates, autoplayVideoIds, onlySongMode, router, videoId]);
+
   function getPlayer() {
     const player = playerRef.current;
     return isYouTubePlayer(player) ? player : null;
@@ -104,13 +120,11 @@ export function VideoEmbed({
 
   function playAnotherVideo() {
     if (!autoplayEnabledRef.current || isAutoplayNavigatingRef.current) return;
-    const nextVideoId = chooseAutoplayVideoId(autoplayVideoIds, videoIdRef.current);
+    const nextVideoId = nextAutoplayVideoIdRef.current;
     if (!nextVideoId) return;
 
     isAutoplayNavigatingRef.current = true;
-    const query = new URLSearchParams({ autoplay: "1" });
-    if (onlySongModeRef.current) query.set("only_songs", "1");
-    router.push(`/video/${encodeURIComponent(nextVideoId)}?${query.toString()}`);
+    router.push(autoplayHref(nextVideoId, onlySongModeRef.current));
   }
 
   function setPlayerVolume(player: YouTubePlayer, nextVolume: number) {
@@ -453,7 +467,7 @@ export function VideoEmbed({
 
       <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground" role="status" aria-live="polite">
         {autoplayEnabled
-          ? `Autoplay is on: when this concert ends, a random different Tiny Desk concert will start${onlySongMode ? " in Only songs mode" : ""}.`
+          ? `Autoplay is on: when this concert ends, ${isSignedIn && autoplayCandidates.length > 0 ? "one of your most-played Tiny Desk concerts" : "a different Tiny Desk concert"} will start${onlySongMode ? " in Only songs mode" : ""}.`
           : "Autoplay is off: playback will stop when this concert ends."}
       </p>
 

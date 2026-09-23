@@ -3,6 +3,22 @@
 Use this file for major errors and their outcomes. Do not include secrets,
 tokens, personal data, or full environment-variable values.
 
+### 2026-09-22 — Autoplay production-build verification blocked by Turbopack worker permissions
+
+- **Symptom and impact:** The production build could not complete while verifying preloaded autoplay and weighted listener preferences, so browser-level transition verification remains pending.
+- **Root cause / evidence:** After a sandboxed build stopped at the existing Google Fonts fetch, an elevated retry fetched past that point but Turbopack failed while processing `app/globals.css`: its CSS worker could not create a process that binds a port (`Operation not permitted`).
+- **Systems and files:** Next.js 16.3/Turbopack, local worker permissions, `components/video-embed.tsx`, `lib/autoplay.ts`, `lib/engagement-data.ts`, and `app/video/[id]/page.tsx`.
+- **Resolution / next action:** No application workaround was added for this environment-only build failure. Run the build and confirm an end-of-concert transition in a runtime that permits Turbopack workers.
+- **Verification:** `npm test` passed all 33 tests, `npx tsc --noEmit` passed, and `git diff --check` passed. `npm run lint` remains blocked by the unrelated existing `components/catalog-grid.tsx:73` React-hooks error.
+
+### 2026-09-22 — Autoplay commit blocked by Git metadata permissions
+
+- **Symptom and impact:** The verified autoplay change could not be staged or committed locally.
+- **Root cause / evidence:** The scoped `git add` failed while creating `.git/index.lock` with `Operation not permitted`; project files remain writable but Git metadata is not.
+- **Systems and files:** The repository Git index and the autoplay files listed by `git status`.
+- **Resolution / next action:** Run the scoped stage and commit from an environment with writable Git metadata. Do not publish or push this change.
+- **Verification:** `git diff --check` passed before staging; the failed add created no index lock.
+
 ### 2026-08-30 — Autoplay production-build verification blocked by local public Supabase configuration
 
 - **Symptom and impact:** The required production build validation for continuous video autoplay and its visible controls cannot finish in this local shell, so the browser playback flow has not received end-to-end verification here.

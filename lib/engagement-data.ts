@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
+import type { AutoplayCandidate } from "@/lib/autoplay";
 import type { LikedSong, UserReview } from "@/lib/types";
 
 function throwIfError(label: string, error: { message: string } | null) {
@@ -50,6 +51,23 @@ export async function getUserSongHeartKeys(userId?: string) {
     .eq("user_id", userId);
   throwIfError("Loading your song hearts", error);
   return (data ?? []).map((heart) => `${heart.performance_video_id}:${heart.song_index}`);
+}
+
+export async function getUserAutoplayCandidates(userId?: string): Promise<AutoplayCandidate[]> {
+  if (!userId) return [];
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("listening_progress")
+    .select("performance_video_id, seconds_listened")
+    .eq("user_id", userId)
+    .gt("seconds_listened", 0);
+  throwIfError("Loading autoplay preferences", error);
+
+  return (data ?? []).map((row) => ({
+    videoId: row.performance_video_id,
+    weight: Number(row.seconds_listened),
+  }));
 }
 
 export async function getUserLikedSongs(userId: string): Promise<LikedSong[]> {

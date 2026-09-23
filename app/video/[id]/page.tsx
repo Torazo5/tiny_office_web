@@ -15,7 +15,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { getCurrentUser } from "@/lib/auth";
 import { getPlaylistVideoOptions, getPlaylists } from "@/lib/data";
 import { getPerformanceWithSelectedPreset } from "@/lib/review-data";
-import { getUserEngagement, getUserSongHeartKeys } from "@/lib/engagement-data";
+import { getUserAutoplayCandidates, getUserEngagement, getUserSongHeartKeys } from "@/lib/engagement-data";
 import { getPlaybackDefaults } from "@/lib/profile-data";
 import { DEFAULT_PLAYBACK_SETTINGS } from "@/lib/playback-settings";
 
@@ -34,13 +34,14 @@ export default async function VideoPage({
     autoplay: requestedAutoplay,
   } = await searchParams;
   const user = await getCurrentUser();
-  const [{ performance, presets, selectedPreset, selectedCut }, engagement, heartedSongKeys, playlists, playbackDefaults, autoplayVideoOptions] = await Promise.all([
+  const [{ performance, presets, selectedPreset, selectedCut }, engagement, heartedSongKeys, playlists, playbackDefaults, autoplayVideoOptions, autoplayCandidates] = await Promise.all([
     getPerformanceWithSelectedPreset(id, user?.id, previewPresetId),
     getUserEngagement(id, user?.id),
     getUserSongHeartKeys(user?.id),
     getPlaylists(user?.id ?? null),
     user ? getPlaybackDefaults(user.id) : Promise.resolve(DEFAULT_PLAYBACK_SETTINGS),
     getPlaylistVideoOptions(),
+    getUserAutoplayCandidates(user?.id),
   ]);
   if (!performance) notFound();
   const requestedSongIndex = requestedSong ? Number.parseInt(requestedSong, 10) : null;
@@ -78,6 +79,7 @@ export default async function VideoPage({
               videoId={performance.videoId}
               duration={performance.duration}
               autoplayVideoIds={autoplayVideoOptions.map((option) => option.performanceVideoId)}
+              autoplayCandidates={autoplayCandidates}
               shouldAutoplay={requestedAutoplay === "1"}
             />
             <VideoFeatureHints />
