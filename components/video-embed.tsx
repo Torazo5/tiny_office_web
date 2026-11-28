@@ -27,10 +27,12 @@ import {
 const YOUTUBE_PLAYER_PLAYING = 1;
 const YOUTUBE_PLAYER_BUFFERING = 3;
 const YOUTUBE_PLAYER_ENDED = 0;
+const AUTOPLAY_COUNTDOWN_SECONDS = 5;
 
-function autoplayHref(nextVideoId: string, onlySongs: boolean) {
+function autoplayHref(nextVideoId: string, onlySongs: boolean, startSeconds?: number) {
   const query = new URLSearchParams({ autoplay: "1" });
   if (onlySongs) query.set("only_songs", "1");
+  if (startSeconds) query.set("t", String(Math.floor(startSeconds)));
   return `/video/${encodeURIComponent(nextVideoId)}?${query.toString()}`;
 }
 
@@ -88,6 +90,10 @@ export function VideoEmbed({
   const shouldAutoplayRef = useRef(shouldAutoplay);
   const nextAutoplayVideoIdRef = useRef<string | null>(null);
   const playAnotherVideoRef = useRef<() => void>(() => undefined);
+  const countdownTimerRef = useRef<number | null>(null);
+  // Set when the next concert was loaded into this player while the tab was hidden.
+  const backgroundVideoIdRef = useRef<string | null>(null);
+  const [autoplayCountdown, setAutoplayCountdown] = useState<number | null>(null);
   const [isPlayerReady, setIsPlayerReady] = useState(false);
   const [playerState, setPlayerState] = useState<number | null>(null);
   const [volume, setVolume] = useState(100);
@@ -106,11 +112,16 @@ export function VideoEmbed({
     autoplayEnabledRef.current = autoplayEnabled;
   }, [autoplayEnabled]);
 
+  function chooseNextVideoId(currentVideoId: string) {
+    return chooseAutoplayVideoId(autoplayCandidates, currentVideoId)
+      ?? chooseAutoplayVideoId(autoplayVideoIds, currentVideoId);
+  }
+
   useEffect(() => {
-    const nextVideoId = chooseAutoplayVideoId(autoplayCandidates, videoId)
-      ?? chooseAutoplayVideoId(autoplayVideoIds, videoId);
+    const nextVideoId = chooseNextVideoId(videoId);
     nextAutoplayVideoIdRef.current = nextVideoId;
     if (nextVideoId) router.prefetch(autoplayHref(nextVideoId, onlySongMode));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chooseNextVideoId only reads the listed props.
   }, [autoplayCandidates, autoplayVideoIds, onlySongMode, router, videoId]);
 
   function getPlayer() {
@@ -118,14 +129,66 @@ export function VideoEmbed({
     return isYouTubePlayer(player) ? player : null;
   }
 
+  function cancelAutoplayCountdown() {
+    if (countdownTimerRef.current !== null) window.clearInterval(countdownTimerRef.current);
+    countdownTimerRef.current = null;
+    setAutoplayCountdown(null);
+  }
+
+  /** Called when a concert ends: counts down, then starts the next one. */
   function playAnotherVideo() {
-    if (!autoplayEnabledRef.current || isAutoplayNavigatingRef.current) return;
+    if (!autoplayEnabledRef.current || isAutoplayNavigatingRef.current || countdownTimerRef.current !== null) return;
+    if (!nextAutoplayVideoIdRef.current) return;
+
+    // 1s ticks: hidden tabs throttle timers to ~1s, which this already matches.
+    let remaining = AUTOPLAY_COUNTDOWN_SECONDS;
+    setAutoplayCountdown(remaining);
+    countdownTimerRef.current = window.setInterval(() => {
+      remaining -= 1;
+      if (remaining > 0) return setAutoplayCountdown(remaining);
+      cancelAutoplayCountdown();
+      startNextVideo();
+    }, 1000);
+  }
+
+  function startNextVideo() {
     const nextVideoId = nextAutoplayVideoIdRef.current;
-    if (!nextVideoId) return;
+    const player = getPlayer();
+    if (!autoplayEnabledRef.current || !nextVideoId) return;
+
+    if (document.hidden && player) {
+      // A freshly mounted iframe usually can't start audio in a hidden tab, so
+      // keep this already-playing player and load the next concert into it.
+      // The page catches up when the viewer returns (see visibilitychange below).
+      backgroundVideoIdRef.current = nextVideoId;
+      videoIdRef.current = nextVideoId;
+      songsRef.current = [];
+      trackingTimeRef.current = null;
+      player.setVolume(volumeRef.current);
+      player.loadVideoById(nextVideoId);
+      nextAutoplayVideoIdRef.current = chooseNextVideoId(nextVideoId);
+      return;
+    }
 
     isAutoplayNavigatingRef.current = true;
     router.push(autoplayHref(nextVideoId, onlySongModeRef.current));
   }
+
+  useEffect(() => {
+    const syncBackgroundVideo = () => {
+      const backgroundVideoId = backgroundVideoIdRef.current;
+      if (document.hidden || !backgroundVideoId || isAutoplayNavigatingRef.current) return;
+      isAutoplayNavigatingRef.current = true;
+      const player = playerRef.current;
+      const startSeconds = isYouTubePlayer(player) ? player.getCurrentTime() : 0;
+      router.replace(autoplayHref(backgroundVideoId, onlySongModeRef.current, startSeconds));
+    };
+    document.addEventListener("visibilitychange", syncBackgroundVideo);
+    return () => {
+      document.removeEventListener("visibilitychange", syncBackgroundVideo);
+      if (countdownTimerRef.current !== null) window.clearInterval(countdownTimerRef.current);
+    };
+  }, [router]);
 
   function setPlayerVolume(player: YouTubePlayer, nextVolume: number) {
     const normalizedVolume = Math.min(100, Math.max(0, Math.round(nextVolume)));
@@ -345,6 +408,7 @@ export function VideoEmbed({
     const intervalId = window.setInterval(() => {
       const player = playerRef.current;
       if (!isYouTubePlayer(player) || player.getPlayerState() !== YOUTUBE_PLAYER_PLAYING) return;
+      if (backgroundVideoIdRef.current) return; // song map belongs to the previous concert
 
       const currentTime = player.getCurrentTime();
       const playableSongs = songs.filter((song) => song.clipEnd > song.clipStart);
@@ -433,7 +497,10 @@ export function VideoEmbed({
             <button
               type="button"
               aria-pressed={autoplayEnabled}
-              onClick={() => setAutoplayEnabled(!autoplayEnabled)}
+              onClick={() => {
+                if (autoplayEnabled) cancelAutoplayCountdown();
+                setAutoplayEnabled(!autoplayEnabled);
+              }}
               className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-1.5 text-[11px] font-semibold transition-colors ${
                 autoplayEnabled
                   ? "border-primary/60 bg-primary/15 text-primary"
@@ -466,7 +533,14 @@ export function VideoEmbed({
       />
 
       <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground" role="status" aria-live="polite">
-        {autoplayEnabled
+        {autoplayCountdown !== null ? (
+          <>
+            Next concert starts in {autoplayCountdown}s.{" "}
+            <button type="button" onClick={cancelAutoplayCountdown} className="font-semibold text-primary underline-offset-2 hover:underline">
+              Cancel
+            </button>
+          </>
+        ) : autoplayEnabled
           ? `Autoplay is on: when this concert ends, ${isSignedIn && autoplayCandidates.length > 0 ? "one of your most-played Tiny Desk concerts" : "a different Tiny Desk concert"} will start${onlySongMode ? " in Only songs mode" : ""}.`
           : "Autoplay is off: playback will stop when this concert ends."}
       </p>

@@ -24,7 +24,7 @@ export default async function VideoPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ preset_id?: string; song?: string; only_songs?: string; autoplay?: string }>;
+  searchParams: Promise<{ preset_id?: string; song?: string; only_songs?: string; autoplay?: string; t?: string }>;
 }) {
   const { id } = await params;
   const {
@@ -32,6 +32,7 @@ export default async function VideoPage({
     song: requestedSong,
     only_songs: requestedOnlySongs,
     autoplay: requestedAutoplay,
+    t: requestedTime,
   } = await searchParams;
   const user = await getCurrentUser();
   const [{ performance, presets, selectedPreset, selectedCut }, engagement, heartedSongKeys, playlists, playbackDefaults, autoplayVideoOptions, autoplayCandidates] = await Promise.all([
@@ -48,6 +49,7 @@ export default async function VideoPage({
   const initialSong = requestedSongIndex && requestedSongIndex > 0
     ? performance.songs.find((song) => song.index === requestedSongIndex)
     : undefined;
+  const requestedStart = requestedTime ? Number.parseInt(requestedTime, 10) : NaN;
   const songPlaylists = user
     ? playlists.filter((playlist) => playlist.ownerId === user.id && playlist.type === "songs")
     : [];
@@ -67,7 +69,7 @@ export default async function VideoPage({
     <>
       <Header user={user} />
       <PlayerProvider
-        initialStart={initialSong?.clipStart ?? performance.songs[0]?.clipStart ?? 0}
+        initialStart={requestedStart >= 0 ? requestedStart : initialSong?.clipStart ?? performance.songs[0]?.clipStart ?? 0}
         songs={performance.songs}
         initialPlaybackSettings={playbackDefaults}
         initialOnlySongMode={requestedOnlySongs === "1"}
