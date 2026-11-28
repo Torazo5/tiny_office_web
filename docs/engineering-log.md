@@ -7,8 +7,8 @@ tokens, personal data, or full environment-variable values.
 
 - **Symptom and impact:** The production build for the 5-second autoplay countdown and hidden-tab autoplay could not finish, and the background-tab flow has not been browser-verified.
 - **Root cause / evidence:** This worktree has no local env file. `npm run build` compiled and finished TypeScript, then failed during page-data collection because `NEXT_PUBLIC_SITE_URL` and the public Supabase variables are unset.
-- **Systems and files:** Local environment configuration, `components/video-embed.tsx`, `app/video/[id]/page.tsx`.
-- **Resolution / next action:** Run the build with the public env vars set, then let a concert end in a background tab: within ~5s the next concert should play, and the page should switch to it at the same timestamp when the tab is focused again.
+- **Systems and files:** Local environment configuration, `components/video-embed.tsx`, `lib/youtube-iframe-api.ts`.
+- **Resolution / next action:** Verified on the Vercel preview instead. The first version reloaded the player when the viewer returned to the tab; it now keeps one YouTube iframe alive across concert pages. Re-check on the preview: a concert ending in a background tab should continue ~5s later with no reload when you return.
 - **Verification:** `npm test` passed all 33 tests; ESLint passed on the changed files; Next compiled and type-checked successfully.
 
 ### 2026-09-22 — Autoplay production-build verification blocked by Turbopack worker permissions

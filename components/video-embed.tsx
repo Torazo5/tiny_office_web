@@ -18,9 +18,10 @@ import {
 } from "@/lib/playback-fade";
 import { trackEvent } from "@/components/analytics";
 import {
-  createYouTubePlayer,
+  claimPersistentYouTubePlayer,
   isYouTubePlayer,
   loadYouTubeIframeApi,
+  releasePersistentYouTubePlayer,
   type YouTubePlayer,
 } from "@/lib/youtube-iframe-api";
 
@@ -29,10 +30,9 @@ const YOUTUBE_PLAYER_BUFFERING = 3;
 const YOUTUBE_PLAYER_ENDED = 0;
 const AUTOPLAY_COUNTDOWN_SECONDS = 5;
 
-function autoplayHref(nextVideoId: string, onlySongs: boolean, startSeconds?: number) {
+function autoplayHref(nextVideoId: string, onlySongs: boolean) {
   const query = new URLSearchParams({ autoplay: "1" });
   if (onlySongs) query.set("only_songs", "1");
-  if (startSeconds) query.set("t", String(Math.floor(startSeconds)));
   return `/video/${encodeURIComponent(nextVideoId)}?${query.toString()}`;
 }
 
@@ -91,8 +91,6 @@ export function VideoEmbed({
   const nextAutoplayVideoIdRef = useRef<string | null>(null);
   const playAnotherVideoRef = useRef<() => void>(() => undefined);
   const countdownTimerRef = useRef<number | null>(null);
-  // Set when the next concert was loaded into this player while the tab was hidden.
-  const backgroundVideoIdRef = useRef<string | null>(null);
   const [autoplayCountdown, setAutoplayCountdown] = useState<number | null>(null);
   const [isPlayerReady, setIsPlayerReady] = useState(false);
   const [playerState, setPlayerState] = useState<number | null>(null);
@@ -112,16 +110,11 @@ export function VideoEmbed({
     autoplayEnabledRef.current = autoplayEnabled;
   }, [autoplayEnabled]);
 
-  function chooseNextVideoId(currentVideoId: string) {
-    return chooseAutoplayVideoId(autoplayCandidates, currentVideoId)
-      ?? chooseAutoplayVideoId(autoplayVideoIds, currentVideoId);
-  }
-
   useEffect(() => {
-    const nextVideoId = chooseNextVideoId(videoId);
+    const nextVideoId = chooseAutoplayVideoId(autoplayCandidates, videoId)
+      ?? chooseAutoplayVideoId(autoplayVideoIds, videoId);
     nextAutoplayVideoIdRef.current = nextVideoId;
     if (nextVideoId) router.prefetch(autoplayHref(nextVideoId, onlySongMode));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- chooseNextVideoId only reads the listed props.
   }, [autoplayCandidates, autoplayVideoIds, onlySongMode, router, videoId]);
 
   function getPlayer() {
@@ -153,42 +146,18 @@ export function VideoEmbed({
 
   function startNextVideo() {
     const nextVideoId = nextAutoplayVideoIdRef.current;
-    const player = getPlayer();
     if (!autoplayEnabledRef.current || !nextVideoId) return;
 
-    if (document.hidden && player) {
-      // A freshly mounted iframe usually can't start audio in a hidden tab, so
-      // keep this already-playing player and load the next concert into it.
-      // The page catches up when the viewer returns (see visibilitychange below).
-      backgroundVideoIdRef.current = nextVideoId;
-      videoIdRef.current = nextVideoId;
-      songsRef.current = [];
-      trackingTimeRef.current = null;
-      player.setVolume(volumeRef.current);
-      player.loadVideoById(nextVideoId);
-      nextAutoplayVideoIdRef.current = chooseNextVideoId(nextVideoId);
-      return;
-    }
-
+    // The next page adopts this same player (see claimPersistentYouTubePlayer),
+    // so undo the end-of-concert fade before handing it over.
+    getPlayer()?.setVolume(volumeRef.current);
     isAutoplayNavigatingRef.current = true;
     router.push(autoplayHref(nextVideoId, onlySongModeRef.current));
   }
 
-  useEffect(() => {
-    const syncBackgroundVideo = () => {
-      const backgroundVideoId = backgroundVideoIdRef.current;
-      if (document.hidden || !backgroundVideoId || isAutoplayNavigatingRef.current) return;
-      isAutoplayNavigatingRef.current = true;
-      const player = playerRef.current;
-      const startSeconds = isYouTubePlayer(player) ? player.getCurrentTime() : 0;
-      router.replace(autoplayHref(backgroundVideoId, onlySongModeRef.current, startSeconds));
-    };
-    document.addEventListener("visibilitychange", syncBackgroundVideo);
-    return () => {
-      document.removeEventListener("visibilitychange", syncBackgroundVideo);
-      if (countdownTimerRef.current !== null) window.clearInterval(countdownTimerRef.current);
-    };
-  }, [router]);
+  useEffect(() => () => {
+    if (countdownTimerRef.current !== null) window.clearInterval(countdownTimerRef.current);
+  }, []);
 
   function setPlayerVolume(player: YouTubePlayer, nextVolume: number) {
     const normalizedVolume = Math.min(100, Math.max(0, Math.round(nextVolume)));
@@ -301,12 +270,14 @@ export function VideoEmbed({
 
   useEffect(() => {
     let cancelled = false;
+    let stopPlacing = () => {};
 
     void loadYouTubeIframeApi()
       .then((api) => {
-        if (cancelled || !playerHostRef.current) return;
+        const slot = playerHostRef.current;
+        if (cancelled || !slot) return;
 
-        const player = createYouTubePlayer(api, playerHostRef.current, videoIdRef.current, {
+        const frame = claimPersistentYouTubePlayer(api, videoIdRef.current, initialStart, {
           onReady: (event) => {
             if (cancelled || !isYouTubePlayer(event.target)) return;
             playerRef.current = event.target;
@@ -339,9 +310,27 @@ export function VideoEmbed({
             }
             setPlayerState(event.data);
           },
-        }, initialStart);
+        });
 
-        if (player) playerRef.current = player;
+        const place = () => {
+          const rect = slot.getBoundingClientRect();
+          Object.assign(frame.style, {
+            left: `${rect.left + window.scrollX}px`,
+            top: `${rect.top + window.scrollY}px`,
+            width: `${rect.width}px`,
+            height: `${rect.height}px`,
+            visibility: "visible",
+          });
+        };
+        place();
+        const observer = new ResizeObserver(place);
+        observer.observe(slot);
+        observer.observe(document.body);
+        window.addEventListener("resize", place);
+        stopPlacing = () => {
+          observer.disconnect();
+          window.removeEventListener("resize", place);
+        };
       })
       .catch(() => {
         // Native YouTube controls remain available if the API is unavailable.
@@ -349,9 +338,9 @@ export function VideoEmbed({
 
     return () => {
       cancelled = true;
+      stopPlacing();
       clearTransition();
-      const player = playerRef.current;
-      if (isYouTubePlayer(player)) player.destroy();
+      releasePersistentYouTubePlayer(isAutoplayNavigatingRef.current);
       playerRef.current = null;
     };
   }, [initialStart, setCurrentTime]);
@@ -408,7 +397,6 @@ export function VideoEmbed({
     const intervalId = window.setInterval(() => {
       const player = playerRef.current;
       if (!isYouTubePlayer(player) || player.getPlayerState() !== YOUTUBE_PLAYER_PLAYING) return;
-      if (backgroundVideoIdRef.current) return; // song map belongs to the previous concert
 
       const currentTime = player.getCurrentTime();
       const playableSongs = songs.filter((song) => song.clipEnd > song.clipStart);
