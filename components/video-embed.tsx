@@ -335,8 +335,8 @@ export function VideoEmbed({
           onReady: (event) => {
             if (cancelled || !isYouTubePlayer(event.target)) return;
             playerRef.current = event.target;
-            // A video that has not played yet reports 0, though it will begin at startTime.
-            const currentTime = event.target.getCurrentTime() || startTime;
+            // Before playing, YouTube reports 0 or a whole second just short of the song.
+            const currentTime = Math.max(event.target.getCurrentTime(), startTime);
             previousTimeRef.current = currentTime;
             trackingTimeRef.current = currentTime;
             setCurrentTime(currentTime);

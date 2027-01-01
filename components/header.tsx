@@ -34,6 +34,20 @@ async function AdminLink() {
   );
 }
 
+function LikedSongsLink() {
+  return (
+    <Link href="/liked-songs" className={navButtonClass}>
+      <Heart aria-hidden className="size-4" />
+      Liked songs
+    </Link>
+  );
+}
+
+/** A session cookie can be out of date; then the whole header turns signed out. */
+async function ConfirmedLikedSongsLink() {
+  return await getCurrentUser() ? <LikedSongsLink /> : null;
+}
+
 function SignInLink() {
   return (
     <Link
@@ -105,7 +119,7 @@ export async function Header({
         Tiny<span className="text-primary">Office</span>
       </HomeLink>
 
-      <nav className="order-3 flex min-w-0 basis-full items-center gap-2 overflow-x-auto pb-0.5 lg:order-none lg:basis-auto lg:overflow-visible">
+      <nav className="order-3 flex min-w-0 basis-full items-center gap-2 overflow-x-auto pb-0.5 lg:order-none lg:basis-auto lg:py-0.5">
         {showBack && (
           <HomeLink
             className={navButtonClass}
@@ -131,15 +145,7 @@ export async function Header({
           Song request
         </Link>
 
-        {isSignedIn && (
-          <Link
-            href="/liked-songs"
-            className={navButtonClass}
-          >
-            <Heart aria-hidden className="size-4" />
-            Liked songs
-          </Link>
-        )}
+        {isSignedIn && <Suspense fallback={<LikedSongsLink />}><ConfirmedLikedSongsLink /></Suspense>}
 
         <Link
           href="/random-pick"
