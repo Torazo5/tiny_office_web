@@ -3,6 +3,7 @@
 export type YouTubePlayer = {
   destroy: () => void;
   getCurrentTime: () => number;
+  getDuration: () => number;
   getPlayerState: () => number;
   getVolume: () => number;
   loadVideoById: (videoId: string, startSeconds?: number) => void;
@@ -12,7 +13,11 @@ export type YouTubePlayer = {
   setVolume: (volume: number) => void;
 };
 
-export type YouTubePlayerEvent = { target: unknown };
+export type YouTubePlayerEvent = {
+  target: unknown;
+  /** Set when a playing video is adopted: getVolume() reads 0 just after a load. */
+  volume?: number;
+};
 export type YouTubeStateChangeEvent = { data: number; target: unknown };
 
 export type YouTubePlayerEvents = {
@@ -60,6 +65,7 @@ export function isYouTubePlayer(value: unknown): value is YouTubePlayer {
   return [
     "destroy",
     "getCurrentTime",
+    "getDuration",
     "getPlayerState",
     "getVolume",
     "loadVideoById",
@@ -158,11 +164,15 @@ type PersistentPlayer = {
   frame: HTMLDivElement;
   player: YouTubePlayer | null;
   videoId: string;
+  handOffVolume: number | null;
   events: YouTubePlayerEvents | null;
   releaseTimer: number | null;
 };
 
 let persistentPlayer: PersistentPlayer | null = null;
+
+const YOUTUBE_PLAYER_PLAYING = 1;
+const HAND_OFF_LIMIT_MS = 120_000;
 
 export function claimPersistentYouTubePlayer(
   api: YouTubeApi,
@@ -173,13 +183,18 @@ export function claimPersistentYouTubePlayer(
   const start = Math.max(0, Math.floor(startSeconds));
   const existing = persistentPlayer;
   if (existing) {
-    if (existing.releaseTimer !== null) window.clearTimeout(existing.releaseTimer);
+    if (existing.releaseTimer !== null) window.clearInterval(existing.releaseTimer);
     existing.releaseTimer = null;
     existing.events = events;
     if (existing.player) {
+      const volume = existing.handOffVolume ?? existing.player.getVolume();
+      existing.handOffVolume = null;
       if (existing.videoId !== videoId) existing.player.loadVideoById(videoId, start);
       existing.videoId = videoId;
-      events.onReady({ target: existing.player });
+      events.onReady({ target: existing.player, volume });
+      // Already playing when adopted: that event fired before this page listened.
+      const state = existing.player.getPlayerState();
+      if (state === YOUTUBE_PLAYER_PLAYING) events.onStateChange({ data: state, target: existing.player });
     }
     existing.videoId = videoId;
     return existing.frame;
@@ -190,7 +205,7 @@ export function claimPersistentYouTubePlayer(
   const host = document.createElement("div");
   frame.append(host);
   document.body.append(frame);
-  const created: PersistentPlayer = { frame, player: null, videoId, events, releaseTimer: null };
+  const created: PersistentPlayer = { frame, player: null, videoId, handOffVolume: null, events, releaseTimer: null };
   persistentPlayer = created;
 
   new api.Player(host, {
@@ -215,6 +230,20 @@ export function claimPersistentYouTubePlayer(
   return frame;
 }
 
+/**
+ * Starts the next concert right away, before its page has loaded. Browsers
+ * starve silent background tabs, so waiting for the navigation first can leave
+ * 30s or more of silence. The next page then adopts the playing video.
+ */
+export function advancePersistentYouTubePlayer(videoId: string, startSeconds: number, volume: number) {
+  const current = persistentPlayer;
+  if (!current?.player) return;
+  current.events = null;
+  current.videoId = videoId;
+  current.handOffVolume = volume;
+  current.player.loadVideoById(videoId, Math.max(0, Math.floor(startSeconds)));
+}
+
 /** Hides the player; keeps it playing briefly when the next concert page will adopt it. */
 export function releasePersistentYouTubePlayer(handOff: boolean) {
   const current = persistentPlayer;
@@ -222,12 +251,18 @@ export function releasePersistentYouTubePlayer(handOff: boolean) {
   current.events = null;
   current.frame.style.visibility = "hidden";
   const destroy = () => {
+    if (current.releaseTimer !== null) window.clearInterval(current.releaseTimer);
     if (persistentPlayer !== current) return;
     persistentPlayer = null;
     current.player?.destroy();
     current.frame.remove();
   };
-  // ponytail: 30s hand-off window; an autoplay navigation that never lands stops the audio after that.
-  if (handOff) current.releaseTimer = window.setTimeout(destroy, 30_000);
-  else destroy();
+  if (!handOff) return destroy();
+
+  // Wait for the next concert page, but stop if the viewer goes elsewhere or it never lands.
+  const expectedPath = `/video/${encodeURIComponent(current.videoId)}`;
+  const deadline = Date.now() + HAND_OFF_LIMIT_MS;
+  current.releaseTimer = window.setInterval(() => {
+    if (window.location.pathname !== expectedPath || Date.now() >= deadline) destroy();
+  }, 1000);
 }

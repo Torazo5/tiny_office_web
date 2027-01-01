@@ -3,6 +3,14 @@
 Use this file for major errors and their outcomes. Do not include secrets,
 tokens, personal data, or full environment-variable values.
 
+### 2027-01-01 — Autoplay started the next concert late and silently
+
+- **Symptom and impact:** After a concert ended, the next one could play at volume 0, and in a background tab it could start 20-30s late instead of 5s.
+- **Root cause / evidence:** YouTube's `getVolume()` reads 0 just after `loadVideoById`, and the next page saved that as the viewer's volume. Playback also waited for the next page to load, and a silent background tab on a busy machine gets little time to run. Separately, YouTube can send a stray ENDED event when a viewer scrubs back right after the end.
+- **Systems and files:** `components/video-embed.tsx`, `lib/youtube-iframe-api.ts`, `app/video/[id]/page.tsx`.
+- **Resolution / next action:** The player loads the next concert as soon as the countdown ends, and the page adopts it with the volume carried over. Replaying, scrubbing, or picking a song cancels the countdown. Re-check on the Vercel preview with real data.
+- **Verification:** Real YouTube playback in Chrome, using the real player component on a stub page: hidden tab, Only songs, slow next page, replay, scrub, Cancel, and leaving mid-switch all passed. `npm test` (33/33), ESLint and `tsc` passed. `npm run build` compiled and type-checked, then stopped at page-data collection because no Supabase database is configured locally.
+
 ### 2026-11-27 — Background-tab autoplay build verification blocked by missing Supabase env
 
 - **Symptom and impact:** The production build for the 5-second autoplay countdown and hidden-tab autoplay could not finish, and the background-tab flow has not been browser-verified.
