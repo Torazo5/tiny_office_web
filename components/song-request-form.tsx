@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { submitSongRequest, type SongRequestActionState } from "@/app/song-request/actions";
+import { useDraft } from "@/lib/use-draft";
 
 export function SongRequestForm({
   initialQuery = "",
@@ -10,7 +11,16 @@ export function SongRequestForm({
   initialQuery?: string;
   sourcePath?: string;
 }) {
-  const [state, action, pending] = useActionState<SongRequestActionState, FormData>(submitSongRequest, null);
+  const [queryDraft, setQueryDraft] = useDraft(`song-request:${initialQuery}:query`);
+  const [noteDraft, setNoteDraft] = useDraft(`song-request:${initialQuery}:note`);
+  const [state, action, pending] = useActionState<SongRequestActionState, FormData>(async (previous, formData) => {
+    const result = await submitSongRequest(previous, formData);
+    if (result?.success) {
+      setQueryDraft(null);
+      setNoteDraft(null);
+    }
+    return result;
+  }, null);
 
   if (state?.success) {
     return (
@@ -30,7 +40,8 @@ export function SongRequestForm({
         <input
           id="song-request-query"
           name="query"
-          defaultValue={initialQuery}
+          value={queryDraft ?? initialQuery}
+          onChange={(event) => setQueryDraft(event.target.value)}
           maxLength={200}
           required
           placeholder="Artist, concert, or video title"
@@ -44,6 +55,8 @@ export function SongRequestForm({
         <textarea
           id="song-request-note"
           name="note"
+          value={noteDraft ?? ""}
+          onChange={(event) => setNoteDraft(event.target.value)}
           maxLength={1000}
           rows={4}
           placeholder="A date, a venue, or a link you found elsewhere"

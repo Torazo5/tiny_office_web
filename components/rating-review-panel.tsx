@@ -5,21 +5,27 @@ import { useState } from "react";
 import { saveRating, saveReview } from "@/app/ratings/actions";
 import { StarPicker } from "@/components/star-picker";
 import { trackEvent } from "@/components/analytics";
+import { useDraft } from "@/lib/use-draft";
 
 export function RatingReviewPanel({
   videoId,
-  isSignedIn,
+  userId,
   initialRating,
   initialReview,
 }: {
   videoId: string;
-  isSignedIn: boolean;
+  userId: string | null;
   initialRating: number | null;
   initialReview: { rating: number; text: string } | null;
 }) {
   const [rating, setRating] = useState(initialReview?.rating ?? initialRating);
-  const [reviewText, setReviewText] = useState(initialReview?.text ?? "");
-  const [isWriting, setIsWriting] = useState(Boolean(initialReview));
+  const isSignedIn = userId !== null;
+  const [savedText, setSavedText] = useState(initialReview?.text ?? "");
+  const [draft, setDraft] = useDraft(`review:${userId ?? "signed-out"}:${videoId}`);
+  const reviewText = draft ?? savedText;
+  // Null until the writer opens or closes the form; unsent text reopens it after a refresh.
+  const [isOpen, setIsOpen] = useState<boolean | null>(null);
+  const isWriting = isOpen ?? (Boolean(initialReview) || draft !== null);
   const [isSaving, setIsSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -57,7 +63,9 @@ export function RatingReviewPanel({
     setMessage(result?.error ?? result?.success ?? null);
     setIsSaving(false);
     if (!result?.error) {
-      setIsWriting(false);
+      setSavedText(reviewText);
+      setDraft(null);
+      setIsOpen(false);
       trackEvent({ eventName: "review_published", source: "rating_panel", performanceVideoId: videoId });
     }
   }
@@ -85,7 +93,7 @@ export function RatingReviewPanel({
           <button
             type="button"
             onClick={() => {
-              setIsWriting((open) => !open);
+              setIsOpen(!isWriting);
               setMessage(null);
             }}
             className="text-[12.5px] font-medium text-primary hover:underline"
@@ -108,7 +116,7 @@ export function RatingReviewPanel({
           <textarea
             id={`review-${videoId}`}
             value={reviewText}
-            onChange={(event) => setReviewText(event.target.value)}
+            onChange={(event) => setDraft(event.target.value)}
             maxLength={5000}
             rows={6}
             placeholder="What did you think of this set?"

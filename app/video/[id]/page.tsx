@@ -65,7 +65,7 @@ export default async function VideoPage({
 
   return (
     <>
-      <Header user={user} />
+      <Header />
       <PlayerProvider
         initialStart={initialSong?.clipStart ?? performance.songs[0]?.clipStart ?? 0}
         songs={performance.songs}
@@ -95,7 +95,7 @@ export default async function VideoPage({
 
             <RatingReviewPanel
               videoId={performance.videoId}
-              isSignedIn={Boolean(user)}
+              userId={user?.id ?? null}
               initialRating={engagement.rating}
               initialReview={engagement.review}
             />
