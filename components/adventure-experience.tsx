@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { History, Shuffle } from "lucide-react";
 import { AddToPlaylistButton } from "@/components/add-to-playlist-button";
 import { PlaylistPlayer } from "@/components/playlist-player";
@@ -8,6 +8,8 @@ import { AdventurePlayFeatureHints, AdventureSetupFeatureHints } from "@/compone
 import { RecentlyPlayedPanel, useRecentlyPlayed } from "@/components/recently-played";
 import { trackEvent } from "@/components/analytics";
 import { filterAdventureSongOptions, isAdventureSongRollable } from "@/lib/adventure";
+import { openPagePlace, type PagePlace } from "@/lib/page-memory";
+import { playlistTrackKey } from "@/lib/playback-place";
 import type { PlaybackSettings } from "@/lib/playback-settings";
 import type {
   PlaylistSongOption,
@@ -20,6 +22,8 @@ type AdventureSource = "songs" | "videos";
 type AdventureMode = "song-only" | "normal";
 
 type AdventureSession = {
+  /** New for every shuffle, so a fresh queue starts at its first track. */
+  id: string;
   source: AdventureSource;
   mode: AdventureMode;
   tracks: PlaylistTrack[];
@@ -60,6 +64,17 @@ function makeVideoTracks(options: PlaylistVideoOption[], mode: AdventureMode): P
         songClips: video.songClips,
       };
     });
+}
+
+type SavedAdventure = { id: string | null; source: AdventureSource; mode: AdventureMode; queue: string[] | null };
+
+function parseSavedAdventure(value: unknown): SavedAdventure | null {
+  if (!value || typeof value !== "object") return null;
+  const saved = value as Partial<SavedAdventure>;
+  if (saved.source !== "songs" && saved.source !== "videos") return null;
+  if (saved.mode !== "song-only" && saved.mode !== "normal") return null;
+  const queue = Array.isArray(saved.queue) ? saved.queue.filter((key) => typeof key === "string") : null;
+  return { id: typeof saved.id === "string" ? saved.id : null, source: saved.source, mode: saved.mode, queue };
 }
 
 function sourceLabel(source: AdventureSource) {
@@ -325,6 +340,7 @@ function AdventureSessionPlayer({
       <div className="mx-auto max-w-[920px]">
         <PlaylistPlayer
           tracks={session.tracks}
+          placeName={`queue:${session.id}`}
           playlistType={session.source}
           selectedIndex={null}
           onSelectionConsumed={() => undefined}
@@ -416,16 +432,32 @@ export function AdventureExperience({
   const [mode, setMode] = useState<AdventureMode>("song-only");
   const [session, setSession] = useState<AdventureSession | null>(null);
   const { tracks: recentlyPlayed, addTrack, clearTracks } = useRecentlyPlayed();
+  const placeRef = useRef<PagePlace | null>(null);
   const rollableSongOptions = filterAdventureSongOptions(songOptions);
-  const sessionKey = session
-    ? [
-        session.source,
-        session.tracks.length,
-        session.tracks[0]?.performanceVideoId ?? "empty",
-        session.tracks[0]?.songIndex ?? "video",
-        session.tracks[0]?.clipStart ?? 0,
-      ].join(":")
-    : undefined;
+  // Bring back the same shuffled queue after a refresh or Back.
+  useEffect(() => {
+    if (placeRef.current) return;
+    placeRef.current = openPagePlace("random-pick");
+    const saved = parseSavedAdventure(placeRef.current.read());
+    if (!saved) return;
+    setSource(saved.source);
+    setMode(saved.mode);
+    if (!saved.queue || !saved.id) return;
+    const options = saved.source === "songs" ? makeSongTracks(songOptions) : makeVideoTracks(videoOptions, saved.mode);
+    const trackByKey = new Map(options.map((track) => [playlistTrackKey(track), track]));
+    const tracks = saved.queue.flatMap((key) => trackByKey.get(key) ?? []);
+    if (tracks.length > 0) setSession({ id: saved.id, source: saved.source, mode: saved.mode, tracks });
+  }, [songOptions, videoOptions]);
+
+  function remember(next: { id?: string; source: AdventureSource; mode: AdventureMode; tracks?: PlaylistTrack[] }) {
+    placeRef.current?.save({ id: next.id ?? null, source: next.source, mode: next.mode, queue: next.tracks?.map(playlistTrackKey) ?? null } satisfies SavedAdventure);
+  }
+
+  function openSession(next: Omit<AdventureSession, "id">) {
+    const opened = { ...next, id: crypto.randomUUID() };
+    setSession(opened);
+    remember(opened);
+  }
 
   function startAdventure() {
     const tracks = source === "songs"
@@ -433,12 +465,12 @@ export function AdventureExperience({
       : makeVideoTracks(videoOptions, mode);
     if (tracks.length === 0) return;
     trackEvent({ eventName: "adventure_started", source, adventureMode: mode });
-    setSession({ source, mode, tracks: shuffle(tracks) });
+    openSession({ source, mode, tracks: shuffle(tracks) });
   }
 
   function playRecentlyPlayed(track: PlaylistTrack) {
     const source = track.songIndex === null ? "videos" : "songs";
-    setSession({
+    openSession({
       source,
       mode: source === "videos" ? "normal" : "song-only",
       tracks: [{ ...track, index: 1, position: 1 }],
@@ -448,12 +480,15 @@ export function AdventureExperience({
   if (session) {
     return (
       <AdventureSessionPlayer
-        key={sessionKey}
+        key={session.id}
         session={session}
         playlists={playlists}
         heartedSongKeys={heartedSongKeys}
         isSignedIn={isSignedIn}
-        onRestart={() => setSession(null)}
+        onRestart={() => {
+          setSession(null);
+          remember({ source, mode });
+        }}
         onTrackPlay={addTrack}
         recentlyPlayed={recentlyPlayed}
         onPlayRecentlyPlayed={playRecentlyPlayed}
@@ -469,8 +504,14 @@ export function AdventureExperience({
       videoOptions={videoOptions}
       source={source}
       mode={mode}
-      onSourceChange={setSource}
-      onModeChange={setMode}
+      onSourceChange={(next) => {
+        setSource(next);
+        remember({ source: next, mode });
+      }}
+      onModeChange={(next) => {
+        setMode(next);
+        remember({ source, mode: next });
+      }}
       onStart={startAdventure}
       recentlyPlayed={recentlyPlayed}
       onPlayRecentlyPlayed={playRecentlyPlayed}
