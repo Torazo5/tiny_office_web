@@ -88,7 +88,7 @@ export default async function ReviewFlowPage({
           <RevisionEditor
             performance={performance}
             variant={revision.variant}
-            isSignedIn={Boolean(user)}
+            userId={user?.id ?? null}
             isAdmin={isAdmin}
             request={requestData?.request ?? null}
             initialDraft={requestData?.draft}

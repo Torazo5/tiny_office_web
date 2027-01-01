@@ -16,6 +16,8 @@ import {
   specialFadeOutGain,
   type FadeWindow,
 } from "@/lib/playback-fade";
+import { isReloadedDocument, openPagePlace, type PagePlace } from "@/lib/page-memory";
+import { parseConcertPlace, type ConcertPlace } from "@/lib/playback-place";
 import { trackEvent } from "@/components/analytics";
 import {
   advancePersistentYouTubePlayer,
@@ -29,6 +31,8 @@ import {
 const YOUTUBE_PLAYER_PLAYING = 1;
 const YOUTUBE_PLAYER_BUFFERING = 3;
 const YOUTUBE_PLAYER_ENDED = 0;
+const YOUTUBE_PLAYER_UNSTARTED = -1;
+const YOUTUBE_PLAYER_CUED = 5;
 const AUTOPLAY_COUNTDOWN_SECONDS = 5;
 
 function autoplayDeadline() {
@@ -105,6 +109,10 @@ export function VideoEmbed({
   const [playerState, setPlayerState] = useState<number | null>(null);
   const [volume, setVolume] = useState(100);
   const safeDuration = Math.max(0, duration);
+  const restoredStartRef = useRef<number | null>(null);
+  const latestPlaceRef = useRef<ConcertPlace | null>(null);
+  // Read once: React may run the effect twice, and leaving the first run saves.
+  const openedRef = useRef<{ place: PagePlace; saved: ConcertPlace | null } | null>(null);
 
   useEffect(() => {
     songsRef.current = songs;
@@ -280,6 +288,39 @@ export function VideoEmbed({
     playAnotherVideoRef.current = playAnotherVideo;
   });
 
+  // Must stay above the effect that creates the player, which starts from here.
+  useEffect(() => {
+    openedRef.current ??= (() => {
+      const place = openPagePlace("concert");
+      return { place, saved: parseConcertPlace(place.read(), safeDuration) };
+    })();
+    const { place, saved } = openedRef.current;
+    // A refresh or Back must never start the sound by itself, even on an autoplay link.
+    if (saved || isReloadedDocument()) shouldAutoplayRef.current = false;
+    if (saved) {
+      restoredStartRef.current = saved.time;
+      previousTimeRef.current = saved.time;
+      setCurrentTime(saved.time);
+      setOnlySongMode(saved.onlySongs);
+      setAutoplayEnabled(saved.autoplay);
+    }
+
+    const save = () => {
+      if (latestPlaceRef.current) place.save(latestPlaceRef.current);
+    };
+    const intervalId = window.setInterval(save, 2000);
+    window.addEventListener("pagehide", save);
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener("pagehide", save);
+      save();
+    };
+  }, [safeDuration, setAutoplayEnabled, setCurrentTime, setOnlySongMode]);
+
+  useEffect(() => {
+    latestPlaceRef.current = { time: currentTime, onlySongs: onlySongMode, autoplay: autoplayEnabled };
+  }, [autoplayEnabled, currentTime, onlySongMode]);
+
   useEffect(() => {
     let cancelled = false;
     let stopPlacing = () => {};
@@ -289,11 +330,13 @@ export function VideoEmbed({
         const slot = playerHostRef.current;
         if (cancelled || !slot) return;
 
-        const frame = claimPersistentYouTubePlayer(api, videoIdRef.current, initialStart, {
+        const startTime = restoredStartRef.current ?? initialStart;
+        const frame = claimPersistentYouTubePlayer(api, videoIdRef.current, startTime, {
           onReady: (event) => {
             if (cancelled || !isYouTubePlayer(event.target)) return;
             playerRef.current = event.target;
-            const currentTime = event.target.getCurrentTime();
+            // Before playing, YouTube reports 0 or a whole second just short of the song.
+            const currentTime = Math.max(event.target.getCurrentTime(), startTime);
             previousTimeRef.current = currentTime;
             trackingTimeRef.current = currentTime;
             setCurrentTime(currentTime);
@@ -317,7 +360,7 @@ export function VideoEmbed({
                 trackEvent({ eventName: "song_play_started", source: "video_embed", performanceVideoId: videoIdRef.current, songIndex: song?.index });
               }
             }
-            if (event.data !== YOUTUBE_PLAYER_BUFFERING) {
+            if (event.data !== YOUTUBE_PLAYER_BUFFERING && event.data !== YOUTUBE_PLAYER_CUED && event.data !== YOUTUBE_PLAYER_UNSTARTED) {
               const currentTime = player.getCurrentTime();
               previousTimeRef.current = currentTime;
               setCurrentTime(currentTime);

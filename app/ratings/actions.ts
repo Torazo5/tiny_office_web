@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { PUBLIC_ENGAGEMENT_CACHE_TAG, concertCommunityCacheTag } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { formatProfileLabel, getUserProfile } from "@/lib/profile-data";
 
@@ -54,6 +55,7 @@ export async function saveRating(
   );
   if (error) return { error: "Could not save your rating. Try again." };
 
+  updateTag(PUBLIC_ENGAGEMENT_CACHE_TAG);
   revalidatePath(`/video/${performanceVideoId}`);
   revalidatePath("/");
   revalidatePath("/profile");
@@ -89,6 +91,8 @@ export async function saveReview(input: {
   });
   if (error) return { error: "Could not save your review. Try again." };
 
+  updateTag(PUBLIC_ENGAGEMENT_CACHE_TAG);
+  updateTag(concertCommunityCacheTag(input.performanceVideoId));
   revalidatePath(`/video/${input.performanceVideoId}`);
   revalidatePath("/");
   revalidatePath("/profile");

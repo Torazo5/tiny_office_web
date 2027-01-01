@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, useTransition, type FormEvent } from "react";
 import { MessageSquare, X } from "lucide-react";
 import { submitFeedback } from "@/app/feedback/actions";
+import { useDraft } from "@/lib/use-draft";
 
 export function FeedbackButton() {
   const pathname = usePathname() ?? "/";
@@ -11,7 +12,8 @@ export function FeedbackButton() {
   const [isSaving, setIsSaving] = useState(false);
   const [isTransitionPending, startTransition] = useTransition();
   const [isSubmitted, setIsSubmitted] = useState(false);
-  const [message, setMessage] = useState("");
+  const [draft, setDraft] = useDraft("feedback");
+  const message = draft ?? "";
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -33,7 +35,6 @@ export function FeedbackButton() {
   function openFeedback() {
     setNotice(null);
     setIsSubmitted(false);
-    setMessage("");
     setIsOpen(true);
   }
 
@@ -56,7 +57,7 @@ export function FeedbackButton() {
             return;
           }
           setIsSubmitted(true);
-          setMessage("");
+          setDraft(null);
         })
         .catch(() => {
           setNotice("Could not save your feedback. Please try again.");
@@ -140,7 +141,7 @@ export function FeedbackButton() {
                   id="feedback-message"
                   name="message"
                   value={message}
-                  onChange={(event) => setMessage(event.target.value)}
+                  onChange={(event) => setDraft(event.target.value)}
                   maxLength={5000}
                   rows={7}
                   required

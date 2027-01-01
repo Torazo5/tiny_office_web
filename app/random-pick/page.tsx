@@ -17,7 +17,7 @@ export default async function RandomPickPage() {
 
   return (
     <>
-      <Header user={user} />
+      <Header />
       <AdventureExperience
         songOptions={options.songOptions}
         videoOptions={options.videoOptions}

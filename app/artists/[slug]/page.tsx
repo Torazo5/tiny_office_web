@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { Header } from "@/components/header";
-import { getSeoArtist, getSeoArtists, getSeoPerformances } from "@/lib/seo-data";
+import { getSeoArtist, getSeoArtists } from "@/lib/seo-data";
 import { getArtistPath, getConcertName, getConcertPath } from "@/lib/seo-routes";
 import { getSiteUrl } from "@/lib/site-url";
 
@@ -35,8 +35,6 @@ export default async function ArtistPage({ params }: ArtistPageProps) {
   if (!artist) notFound();
   if (slug !== artist.slug) permanentRedirect(getArtistPath(artist.artist));
 
-  const allPerformances = await getSeoPerformances();
-
   return (
     <>
       <Header user={null} />
@@ -57,7 +55,7 @@ export default async function ArtistPage({ params }: ArtistPageProps) {
             {artist.performances.map((performance) => (
               <li key={performance.videoId}>
                 <Link
-                  href={getConcertPath(performance, allPerformances)}
+                  href={getConcertPath(performance)}
                   className="flex items-center justify-between gap-4 px-4 py-4 transition-colors hover:bg-secondary/50 sm:px-5"
                 >
                   <span className="min-w-0">

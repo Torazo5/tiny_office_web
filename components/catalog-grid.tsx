@@ -1,10 +1,47 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { saveBrowseCatalogCount } from "@/app/browse-actions";
 import { PerformanceCard } from "@/components/performance-card";
 import { trackEvent } from "@/components/analytics";
-import type { Performance, PlaylistSummary } from "@/lib/types";
+import { CATALOG_BATCH_SIZE, CATALOG_COUNT_COOKIE, mergeCatalogCards, type CatalogPage } from "@/lib/browse-catalog";
+import type { CatalogCard, PlaylistSummary } from "@/lib/types";
+
+/** How many cards get an eager image: enough for the first screen on a laptop. */
+const PRIORITY_CARD_COUNT = 4;
+
+export type CatalogViewer = { isSignedIn: boolean; videoPlaylists: PlaylistSummary[] };
+
+/**
+ * Cards loaded beyond the server's first batch, kept for this tab so Back
+ * shows them in the very first render and the scroll position still fits.
+ * A refresh clears this; the cookie then tells the server how many to render.
+ */
+let loadedPage: CatalogPage | null = null;
+
+function rememberCount(count: number) {
+  document.cookie = `${CATALOG_COUNT_COOKIE}=${count}; path=/; samesite=lax`;
+}
+
+async function fetchPage(offset: number): Promise<CatalogPage> {
+  const response = await fetch(`/api/catalog?offset=${offset}`);
+  if (!response.ok) throw new Error("Catalog request failed");
+  return response.json() as Promise<CatalogPage>;
+}
+
+/** Signed-in details arrive after the cards, which never wait for them. */
+export function useCatalogViewer(viewerPromise: Promise<CatalogViewer>, hasSession: boolean) {
+  const [viewer, setViewer] = useState<CatalogViewer | null>(null);
+  useEffect(() => {
+    let isCurrent = true;
+    viewerPromise.then(
+      (value) => { if (isCurrent) setViewer(value); },
+      () => { if (isCurrent) setViewer({ isSignedIn: hasSession, videoPlaylists: [] }); },
+    );
+    return () => { isCurrent = false; };
+  }, [hasSession, viewerPromise]);
+  return { isSignedIn: viewer?.isSignedIn ?? hasSession, playlists: viewer?.videoPlaylists ?? null };
+}
 
 function CatalogSkeletons() {
   return Array.from({ length: 4 }, (_, index) => (
@@ -17,81 +54,115 @@ function CatalogSkeletons() {
   ));
 }
 
-export function CatalogGrid({
-  initialPerformances,
-  initialNextOffset,
-  initialHasMore,
-  restoreTargetCount,
-  playlists,
-  isSignedIn,
+export function PerformanceGrid({
+  performances,
+  viewerPromise,
+  hasSession,
+  isBusy = false,
+  children,
 }: {
-  initialPerformances: Performance[];
-  initialNextOffset: number;
-  initialHasMore: boolean;
-  restoreTargetCount: number;
-  playlists: PlaylistSummary[];
-  isSignedIn: boolean;
+  performances: CatalogCard[];
+  viewerPromise: Promise<CatalogViewer>;
+  hasSession: boolean;
+  isBusy?: boolean;
+  children?: React.ReactNode;
 }) {
-  const [performances, setPerformances] = useState(initialPerformances);
-  const [nextOffset, setNextOffset] = useState(initialNextOffset);
-  const [hasMore, setHasMore] = useState(initialHasMore);
+  const { isSignedIn, playlists } = useCatalogViewer(viewerPromise, hasSession);
+  return (
+    <div
+      className="grid gap-[22px]"
+      style={{ gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))" }}
+      aria-busy={isBusy}
+    >
+      {performances.map((performance, index) => (
+        <PerformanceCard
+          key={performance.videoId}
+          performance={performance}
+          playlists={playlists}
+          isSignedIn={isSignedIn}
+          isPriority={index < PRIORITY_CARD_COUNT}
+        />
+      ))}
+      {children}
+    </div>
+  );
+}
+
+export function CatalogGrid({
+  initialPage,
+  viewerPromise,
+  hasSession,
+}: {
+  initialPage: CatalogPage;
+  viewerPromise: Promise<CatalogViewer>;
+  hasSession: boolean;
+}) {
+  // Null on the server and right after a refresh, so hydration always matches.
+  const [loaded, setLoaded] = useState(() => loadedPage);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const nextPageRef = useRef<{ offset: number; page: Promise<CatalogPage> } | null>(null);
+  const moreRef = useRef<HTMLDivElement>(null);
 
-  const loadMore = useCallback(async ({ restoring = false } = {}) => {
+  const isLoadedLonger = loaded !== null && loaded.nextOffset > initialPage.nextOffset;
+  const { nextOffset, hasMore } = isLoadedLonger ? loaded : initialPage;
+  // The server's cards come first: they carry the newest ratings.
+  const performances = useMemo(
+    () => isLoadedLonger ? mergeCatalogCards(initialPage.performances, loaded.performances) : initialPage.performances,
+    [initialPage, isLoadedLonger, loaded],
+  );
+
+  function requestPage(offset: number) {
+    if (nextPageRef.current?.offset !== offset) {
+      const page = fetchPage(offset);
+      nextPageRef.current = { offset, page };
+      // A failed request must not be reused when the visitor tries again.
+      page.catch(() => { if (nextPageRef.current?.page === page) nextPageRef.current = null; });
+    }
+    return nextPageRef.current!.page;
+  }
+
+  // Fetch the next batch as its button comes near, so pressing it feels instant.
+  useEffect(() => {
+    const target = moreRef.current;
+    if (!target || !hasMore) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      requestPage(nextOffset).catch(() => undefined);
+    }, { rootMargin: "800px" });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [hasMore, nextOffset]);
+
+  // Keep a saved account count as this visit's count, and extend the session cookie's view of it.
+  useEffect(() => {
+    if (nextOffset > CATALOG_BATCH_SIZE) rememberCount(nextOffset);
+  }, [nextOffset]);
+
+  async function loadMore() {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await fetch(`/api/catalog?offset=${nextOffset}`);
-      if (!response.ok) throw new Error("Catalog request failed");
-      const page = await response.json() as {
-        performances: Performance[];
-        hasMore: boolean;
-        nextOffset: number;
-      };
-      setPerformances((current) => {
-        const known = new Set(current.map((performance) => performance.videoId));
-        return [...current, ...page.performances.filter((performance) => !known.has(performance.videoId))];
-      });
-      setNextOffset(page.nextOffset);
-      setHasMore(page.hasMore);
-      if (isSignedIn && !restoring) {
-        void saveBrowseCatalogCount(page.nextOffset).catch(() => undefined);
-      }
-      if (!restoring) {
-        trackEvent({ eventName: "catalog_load_more", source: "catalog_grid", loadMorePage: Math.floor(nextOffset / 12) + 1 });
-      }
+      const page = await requestPage(nextOffset);
+      loadedPage = { ...page, performances: mergeCatalogCards(performances, page.performances) };
+      setLoaded(loadedPage);
+      if (hasSession) void saveBrowseCatalogCount(page.nextOffset).catch(() => undefined);
+      trackEvent({ eventName: "catalog_load_more", source: "catalog_grid", loadMorePage: Math.floor(nextOffset / CATALOG_BATCH_SIZE) + 1 });
     } catch {
       setError("Couldn’t load more performances. Check your connection and try again.");
     } finally {
       setIsLoading(false);
     }
-  }, [isSignedIn, nextOffset]);
-
-  useEffect(() => {
-    if (!hasMore || isLoading || performances.length >= restoreTargetCount) return;
-    void loadMore({ restoring: true });
-  }, [hasMore, isLoading, loadMore, performances.length, restoreTargetCount]);
+  }
 
   return (
     <>
-      <div
-        className="grid gap-[22px]"
-        style={{ gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))" }}
-        aria-busy={isLoading}
-      >
-        {performances.map((performance) => (
-          <PerformanceCard
-            key={performance.videoId}
-            performance={performance}
-            playlists={playlists}
-            isSignedIn={isSignedIn}
-          />
-        ))}
+      <PerformanceGrid performances={performances} viewerPromise={viewerPromise} hasSession={hasSession} isBusy={isLoading}>
         {isLoading && <CatalogSkeletons />}
-      </div>
+      </PerformanceGrid>
       {(hasMore || error) && (
-        <div className="mt-8 flex flex-col items-center gap-3">
+        <div ref={moreRef} className="mt-8 flex flex-col items-center gap-3">
           {error && <p className="text-[13px] text-primary" role="status">{error}</p>}
           <button
             type="button"

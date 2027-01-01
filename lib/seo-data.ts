@@ -1,7 +1,7 @@
 import "server-only";
 
 import { cache } from "react";
-import { getPerformances } from "@/lib/data";
+import { getCatalogTimelines } from "@/lib/data";
 import {
   getCanonicalArtistSlug,
   getArtistSlug,
@@ -10,7 +10,7 @@ import {
 } from "@/lib/seo-routes";
 import type { Performance } from "@/lib/types";
 
-export const getSeoPerformances = cache(async (): Promise<Performance[]> => getPerformances());
+export const getSeoPerformances = cache(async (): Promise<Performance[]> => getCatalogTimelines());
 
 export type SeoArtist = {
   artist: string;

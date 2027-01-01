@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { concertCommunityCacheTag } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 
 export type ReviewLikeActionState = {
@@ -47,6 +48,7 @@ export async function toggleReviewLike(
     .eq("review_id", reviewId);
   if (countError) return { error: "Your like changed, but the count could not be refreshed." };
 
+  updateTag(concertCommunityCacheTag(review.performance_video_id));
   revalidatePath(`/video/${review.performance_video_id}`);
   return { liked: shouldLike, likeCount: count ?? 0 };
 }

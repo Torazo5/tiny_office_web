@@ -3,12 +3,14 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { cache } from "react";
 import { getCurrentUser } from "@/lib/auth";
-import { formatProfileLabel, getIdenticonUrl, getProfilesByUserId } from "@/lib/profile-data";
+import { formatProfileLabel, getIdenticonUrl, getProfilesByUserId, type PublicProfile } from "@/lib/profile-data";
 import { createPublicClient } from "@/lib/supabase/public";
 import { loadAllSupabasePages } from "@/lib/supabase-pagination";
+import { CATALOG_BATCH_SIZE, sliceCatalogPage, sortForBrowse, toCatalogCard, type CatalogPage } from "@/lib/browse-catalog";
 import { createClient } from "@/lib/supabase/server";
 import { getConcertSlugMap } from "@/lib/seo-routes";
 import type {
+  CatalogCard,
   Performance,
   Playlist,
   PlaylistSongOption,
@@ -49,7 +51,6 @@ type SongRow = {
 
 type BrowseRatingRow = {
   performance_video_id: string;
-  user_id: string;
   rating: number;
 };
 
@@ -62,7 +63,16 @@ type ReviewRow = {
   created_at: string;
 };
 
+/** Concerts, setlists and timelines: changes when an edit is approved. */
 export const PUBLIC_CATALOG_CACHE_TAG = "public-catalog";
+/** Community ratings and heart counts: changes far more often, so cached apart. */
+export const PUBLIC_ENGAGEMENT_CACHE_TAG = "public-engagement";
+/** Names shown next to reviews and presets. */
+export const PUBLIC_PROFILES_CACHE_TAG = "public-profiles";
+/** Reviews, review likes and published presets of one concert. */
+export function concertCommunityCacheTag(videoId: string) {
+  return `concert-community:${videoId}`;
+}
 const PUBLIC_CATALOG_REVALIDATE_SECONDS = 300;
 
 function throwIfError(label: string, error: { message: string } | null) {
@@ -125,9 +135,13 @@ function ratingsByPerformance(rows: BrowseRatingRow[]) {
   return ratings;
 }
 
-async function loadBrowsePerformances(): Promise<Performance[]> {
+/**
+ * Public catalog without ratings or hearts. Everything here comes from the
+ * cookie-free public client, so one copy can be shared by every visitor.
+ */
+async function loadCatalog(): Promise<Performance[]> {
   const supabase = createPublicClient();
-  const [performancesResult, songsResult, ratingsResult] = await Promise.all([
+  const [performanceRows, songRows] = await Promise.all([
     loadAllSupabasePages<PerformanceRow>(
       "Loading performances",
       (from, to) => supabase
@@ -141,54 +155,22 @@ async function loadBrowsePerformances(): Promise<Performance[]> {
       "Loading songs",
       (from, to) => supabase
         .from("songs")
-        .select("performance_video_id, song_index, title, clip_start, clip_end, confidence, suspect, overlap_detected, fade_out_start, fade_out_end, heart_count")
+        .select("performance_video_id, song_index, title, clip_start, clip_end, confidence, suspect, overlap_detected, fade_out_start, fade_out_end")
         .order("performance_video_id")
         .order("song_index")
-        .range(from, to),
-    ),
-    loadAllSupabasePages<BrowseRatingRow>(
-      "Loading ratings",
-      (from, to) => supabase
-        .from("ratings")
-        .select("performance_video_id, user_id, rating")
-        .order("performance_video_id")
-        .order("user_id")
         .range(from, to),
     ),
   ]);
 
   const songsByPerformance = new Map<string, SongRow[]>();
-  for (const song of songsResult) {
+  for (const song of songRows) {
     const songs = songsByPerformance.get(song.performance_video_id) ?? [];
     songs.push(song);
     songsByPerformance.set(song.performance_video_id, songs);
   }
 
-  const ratings = ratingsByPerformance(ratingsResult);
-  return performancesResult.map((row) => {
-    const values = ratings.get(row.video_id) ?? [];
-    return mapPerformance(
-      row,
-      songsByPerformance.get(row.video_id) ?? [],
-      values.length ? values.reduce((total, rating) => total + rating, 0) / values.length : null,
-      values.length,
-      ratingDistribution(values),
-    );
-  });
-}
-
-export const INITIAL_CATALOG_BATCH_SIZE = 12;
-export const MAX_CATALOG_BATCH_SIZE = 60;
-
-export type BrowsePerformancePage = {
-  performances: Performance[];
-  hasMore: boolean;
-  nextOffset: number;
-};
-
-type PerformanceRouteRow = Pick<PerformanceRow, "video_id" | "artist" | "source_title">;
-
-function withConcertSlugs(performances: Performance[]): Performance[] {
+  const performances = performanceRows.map((row) =>
+    mapPerformance(row, songsByPerformance.get(row.video_id) ?? []));
   const concertSlugs = getConcertSlugMap(performances);
   return performances.map((performance) => ({
     ...performance,
@@ -196,101 +178,99 @@ function withConcertSlugs(performances: Performance[]): Performance[] {
   }));
 }
 
-/**
- * The home page deliberately loads a small, quality-first slice. Full catalog
- * reads still power search and the other authenticated product surfaces.
- */
-export async function getBrowsePerformancePage(
-  offset = 0,
-  limit = INITIAL_CATALOG_BATCH_SIZE,
-): Promise<BrowsePerformancePage> {
-  const safeOffset = Math.max(0, Math.floor(offset));
-  const safeLimit = Math.min(MAX_CATALOG_BATCH_SIZE, Math.max(1, Math.floor(limit)));
+type PublicEngagement = {
+  ratings: Record<string, number[]>;
+  /** Keyed by `videoId:songIndex`; songs without hearts are left out. */
+  hearts: Record<string, number>;
+};
+
+async function loadEngagement(): Promise<PublicEngagement> {
   const supabase = createPublicClient();
-  const [performancesResult, routeRowsResult] = await Promise.all([
-    supabase
-      .from("performances")
-      .select("video_id, artist, source_title, date, duration, method, confidence_avg, confidence_min, verified", { count: "exact" })
-      .order("verified", { ascending: false })
-      .order("confidence_avg", { ascending: false })
-      .order("artist")
-      .range(safeOffset, safeOffset + safeLimit - 1),
-    loadAllSupabasePages<PerformanceRouteRow>(
-      "Loading catalog route identities",
-      (from, to) => supabase
-        .from("performances")
-        .select("video_id, artist, source_title")
-        .order("artist")
-        .order("video_id")
-        .range(from, to),
-    ),
-  ]);
-  throwIfError("Loading catalog page", performancesResult.error);
-
-  const rows = (performancesResult.data ?? []) as PerformanceRow[];
-  const routeRows = routeRowsResult;
-  const concertSlugs = getConcertSlugMap(routeRows.map((row) => ({
-    videoId: row.video_id,
-    artist: row.artist,
-    sourceTitle: row.source_title,
-  })));
-  const videoIds = rows.map((row) => row.video_id);
-  if (videoIds.length === 0) {
-    return { performances: [], hasMore: false, nextOffset: safeOffset };
-  }
-
-  const [songsResult, ratingsResult] = await Promise.all([
-    loadAllSupabasePages<SongRow>(
-      "Loading catalog songs",
-      (from, to) => supabase
-        .from("songs")
-        .select("performance_video_id, song_index, title, clip_start, clip_end, confidence, suspect, overlap_detected, fade_out_start, fade_out_end, heart_count")
-        .in("performance_video_id", videoIds)
-        .order("performance_video_id")
-        .order("song_index")
-        .range(from, to),
-    ),
+  const [ratingRows, heartRows] = await Promise.all([
     loadAllSupabasePages<BrowseRatingRow>(
-      "Loading catalog ratings",
+      "Loading ratings",
       (from, to) => supabase
         .from("ratings")
-        .select("performance_video_id, user_id, rating")
-        .in("performance_video_id", videoIds)
+        .select("performance_video_id, rating")
         .order("performance_video_id")
         .order("user_id")
         .range(from, to),
     ),
+    loadAllSupabasePages<Pick<SongRow, "performance_video_id" | "song_index" | "heart_count">>(
+      "Loading song hearts",
+      (from, to) => supabase
+        .from("songs")
+        .select("performance_video_id, song_index, heart_count")
+        .gt("heart_count", 0)
+        .order("performance_video_id")
+        .order("song_index")
+        .range(from, to),
+    ),
   ]);
 
-  const songsByPerformance = new Map<string, SongRow[]>();
-  for (const song of songsResult) {
-    const songs = songsByPerformance.get(song.performance_video_id) ?? [];
-    songs.push(song);
-    songsByPerformance.set(song.performance_video_id, songs);
-  }
-  const ratings = ratingsByPerformance(ratingsResult);
-  const performances = rows.map((row) => {
-    const values = ratings.get(row.video_id) ?? [];
-    const performance = mapPerformance(
-      row,
-      songsByPerformance.get(row.video_id) ?? [],
-      values.length ? values.reduce((total, rating) => total + rating, 0) / values.length : null,
-      values.length,
-      ratingDistribution(values),
-    );
-    return { ...performance, concertSlug: concertSlugs[performance.videoId] };
-  });
-  const nextOffset = safeOffset + rows.length;
   return {
-    performances,
-    hasMore: nextOffset < (performancesResult.count ?? nextOffset),
-    nextOffset,
+    ratings: Object.fromEntries(ratingsByPerformance(ratingRows)),
+    hearts: Object.fromEntries(heartRows.map((row) => [
+      `${row.performance_video_id}:${row.song_index}`,
+      Number(row.heart_count ?? 0),
+    ])),
   };
 }
 
-// Search must see newly seeded catalog rows immediately. Keep this request
-// scoped rather than putting the full catalog behind a persistent cache.
-const loadPerformances = cache(async () => withConcertSlugs(await loadBrowsePerformances()));
+function withEngagement(performance: Performance, engagement: PublicEngagement): Performance {
+  const ratings = engagement.ratings[performance.videoId] ?? [];
+  return {
+    ...performance,
+    songs: performance.songs.map((song) => ({
+      ...song,
+      heartCount: engagement.hearts[`${performance.videoId}:${song.index}`] ?? 0,
+    })),
+    avgRating: ratings.length
+      ? ratings.reduce((total, rating) => total + rating, 0) / ratings.length
+      : null,
+    ratingCount: ratings.length,
+    ratingDistribution: ratingDistribution(ratings),
+  };
+}
+
+// A newly seeded concert appears within five minutes. Ratings, hearts and
+// approved edits expire their tag right away instead of waiting for that.
+const getCatalog = cache(unstable_cache(loadCatalog, ["public-catalog-v1"], {
+  tags: [PUBLIC_CATALOG_CACHE_TAG],
+  revalidate: PUBLIC_CATALOG_REVALIDATE_SECONDS,
+}));
+
+const getEngagement = cache(unstable_cache(loadEngagement, ["public-engagement-v1"], {
+  tags: [PUBLIC_ENGAGEMENT_CACHE_TAG],
+  revalidate: PUBLIC_CATALOG_REVALIDATE_SECONDS,
+}));
+
+// Home and Load more only need this much smaller list, already in order.
+const getBrowseCards = cache(unstable_cache(async (): Promise<CatalogCard[]> => {
+  const [catalog, engagement] = await Promise.all([loadCatalog(), loadEngagement()]);
+  return sortForBrowse(catalog.map((performance) => withEngagement(performance, engagement))).map(toCatalogCard);
+}, ["public-browse-cards-v1"], {
+  tags: [PUBLIC_CATALOG_CACHE_TAG, PUBLIC_ENGAGEMENT_CACHE_TAG],
+  revalidate: PUBLIC_CATALOG_REVALIDATE_SECONDS,
+}));
+
+/** The home page and Load more read a quality-first slice of the cached cards. */
+export async function getBrowsePerformancePage(
+  offset = 0,
+  limit = CATALOG_BATCH_SIZE,
+): Promise<CatalogPage> {
+  return sliceCatalogPage(await getBrowseCards(), offset, limit);
+}
+
+const loadPerformances = cache(async () => {
+  const [catalog, engagement] = await Promise.all([getCatalog(), getEngagement()]);
+  return catalog.map((performance) => withEngagement(performance, engagement));
+});
+
+/** Setlists and timelines only. Static pages use this, so a heart or rating never rebuilds them. */
+export async function getCatalogTimelines(): Promise<Performance[]> {
+  return getCatalog();
+}
 
 async function loadPerformance(videoId: string): Promise<Performance | null> {
   const supabase = createPublicClient();
@@ -318,74 +298,72 @@ async function loadPerformance(videoId: string): Promise<Performance | null> {
 }
 
 const getCachedPerformance = cache(async (videoId: string) => {
-  const load = unstable_cache(
-    async () => loadPerformance(videoId),
-    ["public-performance", videoId],
-    {
-      tags: [PUBLIC_CATALOG_CACHE_TAG, `public-performance:${videoId}`],
-      revalidate: PUBLIC_CATALOG_REVALIDATE_SECONDS,
-    },
-  );
-  return load();
+  const performance = (await loadPerformances()).find((candidate) => candidate.videoId === videoId);
+  // A concert seeded since the catalog was cached must still open.
+  return performance ?? loadPerformance(videoId);
 });
+
+type ConcertCommunity = {
+  reviews: ReviewRow[];
+  likes: { review_id: string; user_id: string }[];
+  reviewers: [string, PublicProfile][];
+};
+
+/** Public reviews of one concert. Who is asking is applied afterwards, never cached. */
+function getConcertCommunity(videoId: string) {
+  return unstable_cache(async (): Promise<ConcertCommunity> => {
+    const supabase = createPublicClient();
+    const { data, error } = await supabase
+      .from("reviews")
+      .select("id, performance_video_id, user_id, rating, text, created_at")
+      .eq("performance_video_id", videoId)
+      .order("created_at", { ascending: false });
+    throwIfError("Loading performance reviews", error);
+
+    const reviews = (data ?? []) as ReviewRow[];
+    if (reviews.length === 0) return { reviews, likes: [], reviewers: [] };
+
+    const [likesResult, reviewers] = await Promise.all([
+      supabase.from("review_likes").select("review_id, user_id").in("review_id", reviews.map((review) => review.id)),
+      getProfilesByUserId(reviews.map((review) => review.user_id)),
+    ]);
+    throwIfError("Loading performance review likes", likesResult.error);
+    return { reviews, likes: likesResult.data ?? [], reviewers: [...reviewers] };
+  }, ["concert-community-v1", videoId], {
+    tags: [concertCommunityCacheTag(videoId), PUBLIC_PROFILES_CACHE_TAG],
+    revalidate: PUBLIC_CATALOG_REVALIDATE_SECONDS,
+  })();
+}
 
 async function loadPerformanceDetail(videoId: string, currentUserId: string | null) {
   const performance = await getCachedPerformance(videoId);
   if (!performance) return null;
 
-  const supabase = createPublicClient();
-  const [ratingsResult, reviewsResult] = await Promise.all([
-    supabase.from("ratings").select("rating").eq("performance_video_id", videoId),
-    supabase
-      .from("reviews")
-      .select("id, performance_video_id, user_id, rating, text, created_at")
-      .eq("performance_video_id", videoId)
-      .order("created_at", { ascending: false }),
-  ]);
-
-  throwIfError("Loading performance ratings", ratingsResult.error);
-  throwIfError("Loading performance reviews", reviewsResult.error);
-
-  const reviews = (reviewsResult.data ?? []) as ReviewRow[];
-  const reviewIds = reviews.map((review) => review.id);
-  const [likesResult, reviewProfiles] = await Promise.all([
-    reviewIds.length
-      ? supabase.from("review_likes").select("review_id, user_id").in("review_id", reviewIds)
-      : Promise.resolve({ data: [], error: null }),
-    getProfilesByUserId(reviews.map((review) => review.user_id)),
-  ]);
-  throwIfError("Loading performance review likes", likesResult.error);
+  const { reviews, likes, reviewers } = await getConcertCommunity(videoId);
+  const reviewProfiles = new Map(reviewers);
   const likesByReview = new Map<string, { count: number; liked: boolean }>();
-  for (const like of likesResult.data ?? []) {
+  for (const like of likes) {
     const current = likesByReview.get(like.review_id) ?? { count: 0, liked: false };
     current.count += 1;
     current.liked ||= like.user_id === currentUserId;
     likesByReview.set(like.review_id, current);
   }
 
-  const mappedReviews = reviews.map((review) => {
-    const likes = likesByReview.get(review.id) ?? { count: 0, liked: false };
-    return {
-      id: review.id,
-      user: formatProfileLabel(reviewProfiles.get(review.user_id)),
-      avatarUrl: getIdenticonUrl(review.user_id),
-      rating: Number(review.rating),
-      date: review.created_at,
-      text: review.text,
-      likeCount: likes.count,
-      likedByCurrentUser: likes.liked,
-    };
-  });
-  const ratings = (ratingsResult.data ?? []).map((rating) => Number(rating.rating));
-
   return {
     ...performance,
-    avgRating: ratings.length
-      ? ratings.reduce((total, rating) => total + rating, 0) / ratings.length
-      : null,
-    ratingCount: ratings.length,
-    ratingDistribution: ratingDistribution(ratings),
-    reviews: mappedReviews,
+    reviews: reviews.map((review) => {
+      const reviewLikes = likesByReview.get(review.id) ?? { count: 0, liked: false };
+      return {
+        id: review.id,
+        user: formatProfileLabel(reviewProfiles.get(review.user_id)),
+        avatarUrl: getIdenticonUrl(review.user_id),
+        rating: Number(review.rating),
+        date: review.created_at,
+        text: review.text,
+        likeCount: reviewLikes.count,
+        likedByCurrentUser: reviewLikes.liked,
+      };
+    }),
   } satisfies Performance;
 }
 

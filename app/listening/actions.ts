@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 
 export async function recordListeningProgress(
@@ -34,7 +33,10 @@ export async function recordListeningProgress(
     Math.max(0, Number(performance.duration)),
     Number(existing?.seconds_listened ?? 0) + increment,
   );
-  const { error } = await supabase.from("listening_progress").upsert(
+  // No revalidatePath here: this runs every 15 seconds during playback, and it
+  // would make Next re-render the whole concert page each time. /profile is
+  // rendered per request, so it is already up to date when opened.
+  await supabase.from("listening_progress").upsert(
     {
       user_id: authData.user.id,
       performance_video_id: performanceVideoId,
@@ -43,5 +45,4 @@ export async function recordListeningProgress(
     },
     { onConflict: "user_id,performance_video_id" },
   );
-  if (!error) revalidatePath("/profile");
 }

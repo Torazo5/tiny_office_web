@@ -3,6 +3,14 @@
 Use this file for major errors and their outcomes. Do not include secrets,
 tokens, personal data, or full environment-variable values.
 
+### 2027-01-01 — Refresh and Back lost the listener's place
+
+- **Symptom and impact:** After Load more, a refresh or Back returned to 12 concerts. Concerts, Random pick queues and typed text were also lost, and refreshing an autoplay link started the sound by itself.
+- **Root cause / evidence:** The loaded count was saved only for signed-in users, and the page component forgot the extra cards when it closed. A short loading skeleton also made the browser give up restoring the scroll position on phones. A failed read of the saved count made the whole home page fail.
+- **Systems and files:** `app/page.tsx`, `components/catalog-grid.tsx`, `components/video-embed.tsx`, `components/playlist-player.tsx`, `components/adventure-experience.tsx`, `lib/browse-catalog.ts`, `lib/page-memory.ts`, `lib/use-draft.ts`.
+- **Resolution / next action:** A session cookie tells the server how many cards to render, and players and drafts are remembered per tab. Home has no loading skeleton; do not add one back. Check real YouTube playback by hand, because YouTube blocks automated browsers.
+- **Verification:** Same cards and scroll position after refresh and Back at phone and desktop sizes, with no layout shift or console errors. Player flows passed with a stand-in YouTube API. `npm run build`, `npm test` (50/50) and `npm run lint` passed. Details in `docs/web-speed.md`.
+
 ### 2027-01-01 — Video was black after autoplay moved to the next concert
 
 - **Symptom and impact:** After an autoplay hand-off the next concert was audible but the video area was black, both on returning to the tab and while watching.

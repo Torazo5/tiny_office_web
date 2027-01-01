@@ -22,7 +22,7 @@ export default async function PlaylistPage({
   if (!user) {
     return (
       <>
-        <Header user={user} />
+        <Header />
         <main className="p-4 sm:p-8">
           <PlaylistSignInGate nextPath={`/playlist/${id}`} />
         </main>
@@ -40,7 +40,7 @@ export default async function PlaylistPage({
 
   return (
     <>
-      <Header user={user} />
+      <Header />
       <PlaylistDetail
         playlist={playlist}
         songCatalog={options.songOptions}

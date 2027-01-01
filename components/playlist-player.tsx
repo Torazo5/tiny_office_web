@@ -8,6 +8,8 @@ import { SongHeartButton } from "@/components/song-heart-button";
 import { DEFAULT_PLAYBACK_SETTINGS, type PlaybackSettings } from "@/lib/playback-settings";
 import { findSongNavigationTarget, type SongNavigationDirection } from "@/lib/song-navigation";
 import type { PlaylistTrack, PlaylistType } from "@/lib/types";
+import { openPagePlace, type PagePlace } from "@/lib/page-memory";
+import { playlistTrackKey, restoreQueuePlace, type QueuePlace, type RestoredQueue } from "@/lib/playback-place";
 import { findOnlySongModeAction } from "@/lib/only-song-mode";
 import {
   equalPowerFadeGain,
@@ -24,6 +26,8 @@ import {
 } from "@/lib/youtube-iframe-api";
 
 const PLAYER_ENDED = 0;
+const PLAYER_UNSTARTED = -1;
+const PLAYER_CUED = 5;
 const PLAYER_PLAYING = 1;
 const PLAYER_BUFFERING = 3;
 const FADE_INTERVAL_MS = 50;
@@ -53,6 +57,7 @@ export function PlaylistPlayer({
   sidebarHeader,
   initialHeartedSongKeys = [],
   songHeartReturnPath,
+  placeName = "queue",
 }: {
   tracks: PlaylistTrack[];
   playlistType: PlaylistType;
@@ -67,6 +72,8 @@ export function PlaylistPlayer({
   sidebarHeader?: React.ReactNode;
   initialHeartedSongKeys?: string[];
   songHeartReturnPath?: string;
+  /** Where to remember the current track. A new queue needs a new name to start from its beginning. */
+  placeName?: string;
 }) {
   const playerHostRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YouTubePlayer | null>(null);
@@ -103,6 +110,11 @@ export function PlaylistPlayer({
   const [shufflePosition, setShufflePosition] = useState(0);
   const [playbackSettings, setPlaybackSettings] = useState(initialPlaybackSettings);
   const [volume, setVolume] = useState(100);
+
+  const startTimeRef = useRef<number | null>(null);
+  const latestPlaceRef = useRef<QueuePlace | null>(null);
+  // Read once: React may run the effect twice, and leaving the first run saves.
+  const openedRef = useRef<{ place: PagePlace; saved: RestoredQueue | null } | null>(null);
 
   function getPlayer() {
     const player = playerRef.current;
@@ -501,8 +513,58 @@ export function PlaylistPlayer({
   }, [tracks.length]);
 
   useEffect(() => {
-    if (isShufflingRef.current) resetShuffleOrder(currentIndexRef.current);
+    if (isShufflingRef.current && shuffleOrderRef.current?.length !== tracks.length) resetShuffleOrder(currentIndexRef.current);
   }, [resetShuffleOrder, tracks.length]);
+
+  useEffect(() => {
+    const track = tracks[currentIndex];
+    if (!track) return;
+    latestPlaceRef.current = {
+      track: playlistTrackKey(track),
+      time: currentTime,
+      isLooping,
+      shuffle: isShuffling && shuffleOrderRef.current
+        ? {
+            order: shuffleOrderRef.current.flatMap((index) => tracks[index] ? [playlistTrackKey(tracks[index])] : []),
+            position: shufflePosition,
+          }
+        : null,
+    };
+  }, [currentIndex, currentTime, isLooping, isShuffling, shufflePosition, tracks]);
+
+  // Must stay above the effect that creates the player, which starts from here.
+  useEffect(() => {
+    openedRef.current ??= (() => {
+      const place = openPagePlace(placeName);
+      return { place, saved: restoreQueuePlace(place.read(), tracksRef.current) };
+    })();
+    const { place, saved } = openedRef.current;
+    if (saved) {
+      currentIndexRef.current = saved.index;
+      startTimeRef.current = saved.time;
+      previousTimeRef.current = saved.time;
+      isLoopingRef.current = saved.isLooping;
+      isShufflingRef.current = saved.shuffle !== null;
+      shuffleOrderRef.current = saved.shuffle?.order ?? null;
+      shufflePositionRef.current = saved.shuffle?.position ?? 0;
+      setCurrentIndex(saved.index);
+      setCurrentTime(saved.time);
+      setIsLooping(saved.isLooping);
+      setIsShuffling(saved.shuffle !== null);
+      setShufflePosition(saved.shuffle?.position ?? 0);
+    }
+
+    const save = () => {
+      if (latestPlaceRef.current) place.save(latestPlaceRef.current);
+    };
+    const intervalId = window.setInterval(save, 2000);
+    window.addEventListener("pagehide", save);
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener("pagehide", save);
+      save();
+    };
+  }, [placeName]);
 
   useEffect(() => {
     let cancelled = false;
@@ -511,14 +573,16 @@ export function PlaylistPlayer({
 
     void loadYouTubeIframeApi()
       .then((api) => {
-        const firstTrack = tracksRef.current[0];
+        const firstTrack = tracksRef.current[currentIndexRef.current] ?? tracksRef.current[0];
         if (cancelled || !playerHostRef.current || !firstTrack) return;
+        const startTime = startTimeRef.current ?? firstTrack.clipStart;
 
         const player = createYouTubePlayer(api, playerHostRef.current, firstTrack.performanceVideoId, {
           onReady: (event) => {
             if (cancelled || !isYouTubePlayer(event.target)) return;
             playerRef.current = event.target;
-            const currentTime = event.target.getCurrentTime();
+            // Before playing, YouTube reports 0 or a whole second just short of the song.
+            const currentTime = Math.max(event.target.getCurrentTime(), startTime);
             previousTimeRef.current = currentTime;
             setCurrentTime(currentTime);
             setPlayerVolume(event.target, getCurrentVolume(event.target));
@@ -528,7 +592,7 @@ export function PlaylistPlayer({
           onStateChange: (event) => {
             if (cancelled || !isYouTubePlayer(event.target)) return;
             const player = event.target;
-            if (event.data !== PLAYER_BUFFERING) {
+            if (event.data !== PLAYER_BUFFERING && event.data !== PLAYER_CUED && event.data !== PLAYER_UNSTARTED) {
               const currentTime = player.getCurrentTime();
               previousTimeRef.current = currentTime;
               setCurrentTime(currentTime);
@@ -544,7 +608,7 @@ export function PlaylistPlayer({
               else beginGapBeforeNextRef.current();
             }
           },
-        }, firstTrack.clipStart);
+        }, startTime);
 
         if (player) playerRef.current = player;
       })

@@ -20,7 +20,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.8,
     })),
     ...concerts.map(({ performance }) => ({
-      url: absoluteUrl(getConcertPath(performance, concerts.map((concert) => concert.performance))),
+      url: absoluteUrl(getConcertPath(performance)),
       lastModified: performance.date ?? undefined,
       changeFrequency: "monthly" as const,
       priority: 0.9,

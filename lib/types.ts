@@ -94,6 +94,12 @@ export interface Performance {
   reviews: Review[];
 }
 
+/** The slice of a performance shown on a browse or search card. */
+export type CatalogCard = Pick<
+  Performance,
+  "videoId" | "artist" | "sourceTitle" | "concertSlug" | "date" | "verified" | "avgRating" | "ratingCount"
+> & { songCount: number };
+
 export type PerformanceCutKey = "no-audience" | "with-audience";
 
 export interface PerformanceCutSong extends OverlapPlaybackData {

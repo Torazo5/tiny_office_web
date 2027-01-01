@@ -21,6 +21,7 @@ import {
   type TimelineRequestDecision,
 } from "@/lib/review-utils";
 import { formatTime } from "@/lib/format";
+import { useDraft } from "@/lib/use-draft";
 import { TimelineFeatureHints } from "@/components/feature-hints";
 
 type EditableSong = {
@@ -77,6 +78,17 @@ function toEditableSongs(performance: Performance, initialDraft?: TimelineDraftS
   ];
 }
 
+/** Edits made against a timeline that has since changed are ignored, not applied to the new one. */
+function readEdits(saved: string | null, officialKey: string): EditableSong[] | null {
+  if (!saved) return null;
+  try {
+    const edits = JSON.parse(saved) as { officialKey?: string; songs?: EditableSong[] };
+    return edits.officialKey === officialKey && Array.isArray(edits.songs) ? edits.songs : null;
+  } catch {
+    return null;
+  }
+}
+
 function actionMessage(...states: Array<ReviewActionState>) {
   return states.find((state) => state?.error || state?.success) ?? null;
 }
@@ -90,19 +102,34 @@ function formatSignedTime(delta: number) {
 export function RevisionEditor({
   performance,
   variant,
-  isSignedIn,
+  userId,
   isAdmin,
   request,
   initialDraft,
 }: {
   performance: Performance;
   variant: PerformanceCutVariant;
-  isSignedIn: boolean;
+  userId: string | null;
   isAdmin: boolean;
   request?: TruthRequestSummary | null;
   initialDraft?: TimelineDraftSong[];
 }) {
-  const [songs, setSongs] = useState<EditableSong[]>(() => toEditableSongs(performance, initialDraft));
+  const isSignedIn = userId !== null;
+  const officialSongs = useMemo(() => toEditableSongs(performance, initialDraft), [initialDraft, performance]);
+  // Edits are kept for this tab, so a refresh does not throw away careful work.
+  const [savedDraft, setSavedDraft] = useDraft(
+    `revision:${userId ?? "signed-out"}:${performance.videoId}:${variant.key}`,
+  );
+  // Reviewing a request is different: its accept/keep choices are not saved, and
+  // bringing back edits without them could approve something by mistake.
+  const [requestEdits, setRequestEdits] = useState<string | null>(null);
+  const [savedEdits, setSavedEdits] = request ? [requestEdits, setRequestEdits] : [savedDraft, setSavedDraft];
+  const officialKey = JSON.stringify(officialSongs);
+  const editedSongs = useMemo(() => readEdits(savedEdits, officialKey), [officialKey, savedEdits]);
+  const songs = editedSongs ?? officialSongs;
+  function setSongs(update: (current: EditableSong[]) => EditableSong[]) {
+    setSavedEdits(JSON.stringify({ officialKey, songs: update(songs) }));
+  }
   const [currentIndex, setCurrentIndex] = useState(0);
   const [presetState, presetAction, presetPending] = useActionState<ReviewActionState, FormData>(submitListeningPreset, null);
   const [truthState, truthAction, truthPending] = useActionState<ReviewActionState, FormData>(submitTruthRequest, null);
@@ -275,7 +302,19 @@ export function RevisionEditor({
         <Link href={`/review/${performance.videoId}`} className="mt-2 inline-block text-[12px] font-medium text-primary hover:underline">Choose a different timeline</Link>
       </section>
 
-      <div className="mb-4 flex justify-end">
+      <div className="mb-4 flex justify-end gap-2">
+        {editedSongs && !request && (
+          <button
+            type="button"
+            onClick={() => {
+              setSavedEdits(null);
+              setCurrentIndex(0);
+            }}
+            className="rounded-lg border border-border px-3.5 py-2 text-[12.5px] font-medium text-muted-foreground hover:text-foreground"
+          >
+            Discard my edits
+          </button>
+        )}
         <div className="group relative">
           <button
             type="button"

@@ -1,24 +1,13 @@
 import "server-only";
 
+import { CATALOG_BATCH_SIZE, MAX_SAVED_CATALOG_COUNT, normalizeCatalogCount } from "@/lib/browse-catalog";
 import { createClient } from "@/lib/supabase/server";
 
-export const DEFAULT_BROWSE_CATALOG_COUNT = 12;
-export const MAX_PERSISTED_BROWSE_CATALOG_COUNT = 300;
-export const MAX_INITIAL_BROWSE_CATALOG_COUNT = 60;
-
-type BrowseCatalogPreferenceRow = {
-  loaded_count: number | string;
-};
-
-export function normalizeBrowseCatalogCount(value: number) {
-  if (!Number.isFinite(value)) return DEFAULT_BROWSE_CATALOG_COUNT;
-  return Math.min(
-    MAX_PERSISTED_BROWSE_CATALOG_COUNT,
-    Math.max(DEFAULT_BROWSE_CATALOG_COUNT, Math.floor(value)),
-  );
-}
-
-export async function getBrowseCatalogCount(userId: string) {
+/**
+ * The count a signed-in listener saved on another visit or device. It is only
+ * a convenience, so a failed read is reported but never breaks the home page.
+ */
+export async function getSavedCatalogCount(userId: string) {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("browse_catalog_preferences")
@@ -26,8 +15,9 @@ export async function getBrowseCatalogCount(userId: string) {
     .eq("user_id", userId)
     .maybeSingle();
 
-  if (error) throw new Error(`Loading Browse catalog preference: ${error.message}`);
-  if (!data) return DEFAULT_BROWSE_CATALOG_COUNT;
-
-  return normalizeBrowseCatalogCount(Number((data as BrowseCatalogPreferenceRow).loaded_count));
+  if (error) {
+    console.error("[browse] Could not load the saved catalog count", { code: error.code, message: error.message });
+    return CATALOG_BATCH_SIZE;
+  }
+  return data ? normalizeCatalogCount(Number(data.loaded_count), MAX_SAVED_CATALOG_COUNT) : CATALOG_BATCH_SIZE;
 }
