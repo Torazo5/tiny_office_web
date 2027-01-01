@@ -1,6 +1,7 @@
 export default function VideoLoading() {
+  // Tall on purpose: a page shorter than the scroll position would lose it on refresh.
   return (
-    <main className="grid min-w-0 items-start gap-8 p-4 sm:p-8 lg:grid-cols-2 lg:gap-5" aria-label="Loading performance">
+    <main className="grid min-h-[300vh] min-w-0 items-start gap-8 p-4 sm:p-8 lg:grid-cols-2 lg:gap-5" aria-label="Loading performance">
       <section className="min-w-0 animate-pulse space-y-4">
         <div className="aspect-video max-w-[680px] rounded-[10px] border border-border bg-secondary" />
         <div className="h-7 w-56 rounded bg-secondary" />

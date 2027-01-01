@@ -2,6 +2,7 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 import { cache } from "react";
+import { createPublicClient } from "@/lib/supabase/public";
 import { createClient } from "@/lib/supabase/server";
 import { normalizePlaybackSettings, type PlaybackSettings } from "@/lib/playback-settings";
 import type { Performance } from "@/lib/types";
@@ -62,8 +63,8 @@ export async function getProfilesByUserId(userIds: readonly string[]) {
   const profiles = new Map<string, PublicProfile>();
   if (uniqueUserIds.length === 0) return profiles;
 
-  const supabase = await createClient();
-  const { data, error } = await supabase
+  // Display names and tags are public, so this also works inside a shared cache.
+  const { data, error } = await createPublicClient()
     .from("profiles")
     .select("user_id, display_name, tag")
     .in("user_id", uniqueUserIds);

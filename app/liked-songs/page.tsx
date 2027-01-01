@@ -13,7 +13,7 @@ export default async function LikedSongsPage() {
 
   return (
     <>
-      <Header user={user} />
+      <Header />
       <main className="mx-auto flex w-full max-w-[980px] flex-col gap-7 p-4 sm:gap-8 sm:p-8">
         <section className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
           <div>

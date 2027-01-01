@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { PUBLIC_PROFILES_CACHE_TAG } from "@/lib/data";
 import { normalizePlaybackSettings, type PlaybackSettings } from "@/lib/playback-settings";
 import { createClient } from "@/lib/supabase/server";
 
@@ -59,6 +60,7 @@ export async function updateProfile(
     return { error: "Could not save your profile. Try again." };
   }
 
+  updateTag(PUBLIC_PROFILES_CACHE_TAG);
   revalidatePath("/profile");
   revalidatePath("/");
   return { success: "Profile saved." };

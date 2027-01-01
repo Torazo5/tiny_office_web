@@ -90,12 +90,29 @@ export function getConcertPath(
   return `/concerts/${getConcertSlug(performance, allPerformances)}`;
 }
 
+/** One pass over the catalog: comparing every pair made this the slowest part of a page render. */
 export function getConcertSlugMap(
   performances: readonly SeoPerformance[],
 ): Record<string, string> {
-  return Object.fromEntries(
-    performances.map((performance) => [performance.videoId, getConcertSlug(performance, performances)]),
-  );
+  const bySlug = new Map<string, SeoPerformance[]>();
+  for (const performance of performances) {
+    const baseSlug = getBaseConcertSlug(performance);
+    const group = bySlug.get(baseSlug);
+    if (group) group.push(performance);
+    else bySlug.set(baseSlug, [performance]);
+  }
+
+  const slugs: Record<string, string> = {};
+  for (const [baseSlug, group] of bySlug) {
+    if (group.length === 1) {
+      slugs[group[0].videoId] = baseSlug;
+      continue;
+    }
+    [...group].sort(compareStableConcertIdentity).forEach((performance, index) => {
+      slugs[performance.videoId] = `${baseSlug}-${index + 1}`;
+    });
+  }
+  return slugs;
 }
 
 /** Slugs emitted before duplicate concert identities received numeric suffixes. */
@@ -106,10 +123,8 @@ export function getLegacyConcertSlugs(performance: SeoPerformance): string[] {
 }
 
 export function getConcertRoutes(performances: Performance[]): ConcertRoute[] {
-  return performances.map((performance) => ({
-    performance,
-    slug: getConcertSlug(performance, performances),
-  }));
+  const slugs = getConcertSlugMap(performances);
+  return performances.map((performance) => ({ performance, slug: slugs[performance.videoId] }));
 }
 
 export function getConcertDescription(performance: SeoPerformance): string {

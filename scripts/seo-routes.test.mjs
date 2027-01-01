@@ -72,3 +72,12 @@ test("builds a useful concert description", () => {
   assert.match(getConcertDescription(doechii), /playable song clips/);
   assert.match(getConcertDescription({ ...doechii, songs: [] }), /available concert details/);
 });
+
+test("the one-pass slug map matches slugs worked out one at a time", () => {
+  const catalog = [doechii, danielCaesar, danielCaesarNpr, { ...doechii, videoId: "another-doechii" }, { ...doechii, videoId: "abc" }];
+  const slugs = getConcertSlugMap(catalog);
+  for (const performance of catalog) {
+    assert.equal(slugs[performance.videoId], getConcertSlug(performance, catalog));
+  }
+  assert.equal(new Set(Object.values(slugs)).size, catalog.length);
+});

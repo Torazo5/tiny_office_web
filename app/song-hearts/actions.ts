@@ -1,7 +1,7 @@
 "use server";
 
-import { revalidatePath, revalidateTag } from "next/cache";
-import { PUBLIC_CATALOG_CACHE_TAG } from "@/lib/data";
+import { revalidatePath, updateTag } from "next/cache";
+import { PUBLIC_ENGAGEMENT_CACHE_TAG } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 
 export type SongHeartActionState = { error?: string; hearted?: boolean; heartCount?: number } | null;
@@ -52,7 +52,7 @@ export async function toggleSongHeart(
     .maybeSingle();
   if (countError || !updatedSong) return { error: "Your heart changed, but the count could not be refreshed." };
 
-  revalidateTag(PUBLIC_CATALOG_CACHE_TAG, "max");
+  updateTag(PUBLIC_ENGAGEMENT_CACHE_TAG);
   revalidatePath(`/video/${performanceVideoId}`);
   revalidatePath("/random-pick");
   revalidatePath("/liked-songs");

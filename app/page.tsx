@@ -1,51 +1,62 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { Header } from "@/components/header";
-import { CatalogGrid } from "@/components/catalog-grid";
+import { CatalogGrid, PerformanceGrid, type CatalogViewer } from "@/components/catalog-grid";
 import { AnalyticsOnMount } from "@/components/analytics";
-import { PerformanceCard } from "@/components/performance-card";
-import { getCurrentUser } from "@/lib/auth";
-import {
-  MAX_INITIAL_BROWSE_CATALOG_COUNT,
-  getBrowseCatalogCount,
-} from "@/lib/browse-catalog-preferences";
-import { INITIAL_CATALOG_BATCH_SIZE, getBrowsePerformancePage, getPerformances, getPlaylists } from "@/lib/data";
+import { getCurrentUser, hasSessionCookie } from "@/lib/auth";
+import { CATALOG_BATCH_SIZE, CATALOG_COUNT_COOKIE, parseCatalogCountCookie, toCatalogCard } from "@/lib/browse-catalog";
+import { getSavedCatalogCount } from "@/lib/browse-catalog-preferences";
+import { getBrowsePerformancePage, getPerformances, getPlaylists } from "@/lib/data";
 import { fuzzySearch } from "@/lib/fuzzy-search";
+
+/** Everything personal on this page. It streams in after the public cards. */
+async function getViewer(): Promise<CatalogViewer> {
+  const user = await getCurrentUser();
+  if (!user) return { isSignedIn: false, videoPlaylists: [] };
+  const playlists = await getPlaylists(user.id);
+  return { isSignedIn: true, videoPlaylists: playlists.filter((playlist) => playlist.type === "videos") };
+}
+
+/** This visit's count, or else the one a signed-in listener saved earlier. */
+async function getCatalogCount(hasSession: boolean) {
+  const count = parseCatalogCountCookie((await cookies()).get(CATALOG_COUNT_COOKIE)?.value);
+  if (count !== null) return count;
+  const user = hasSession ? await getCurrentUser() : null;
+  return user ? getSavedCatalogCount(user.id) : CATALOG_BATCH_SIZE;
+}
+
+async function searchCards(query: string) {
+  const matches = fuzzySearch(
+    await getPerformances(),
+    query,
+    (performance) => [
+      performance.artist,
+      performance.sourceTitle,
+      performance.videoId,
+      ...performance.songs.map((song) => song.title),
+    ].join(" "),
+  );
+  return matches.map(toCatalogCard);
+}
 
 export default async function BrowsePage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string | string[] }>;
 }) {
   const { q } = await searchParams;
-  const query = q?.trim() ?? "";
-  const user = await getCurrentUser();
-  const restoreTargetCount = !query && user
-    ? await getBrowseCatalogCount(user.id)
-    : INITIAL_CATALOG_BATCH_SIZE;
-  const catalogLimit = Math.min(restoreTargetCount, MAX_INITIAL_BROWSE_CATALOG_COUNT);
-  const [catalogPage, searchPerformances, playlists] = await Promise.all([
-    query ? Promise.resolve(null) : getBrowsePerformancePage(0, catalogLimit),
-    query ? getPerformances() : Promise.resolve(null),
-    getPlaylists(),
+  const query = (Array.isArray(q) ? q[0] : q)?.trim() ?? "";
+  const hasSession = await hasSessionCookie();
+  const viewerPromise = getViewer();
+  // Handled by the grid; this only stops Node reporting it as unhandled first.
+  viewerPromise.catch(() => undefined);
+  const [catalogPage, filteredPerformances] = await Promise.all([
+    query ? null : getCatalogCount(hasSession).then((count) => getBrowsePerformancePage(0, count)),
+    query ? searchCards(query) : [],
   ]);
-  const videoPlaylists = user
-    ? playlists.filter((playlist) => playlist.ownerId === user.id && playlist.type === "videos")
-    : [];
-  const filteredPerformances = query
-    ? fuzzySearch(
-        searchPerformances ?? [],
-        query,
-        (performance) => [
-          performance.artist,
-          performance.sourceTitle,
-          performance.videoId,
-          ...performance.songs.map((song) => song.title),
-        ].join(" "),
-      )
-    : catalogPage?.performances ?? [];
   return (
     <>
-      <Header showBack={false} searchQuery={query} user={user} />
+      <Header showBack={false} searchQuery={query} />
       <main className="p-4 sm:p-8">
         <AnalyticsOnMount event={query
           ? { eventName: "search_submitted", source: "search_results", queryLength: query.length, resultCount: filteredPerformances.length }
@@ -80,28 +91,9 @@ export default async function BrowsePage({
         )}
 
         {!query && catalogPage ? (
-          <CatalogGrid
-            initialPerformances={catalogPage.performances}
-            initialNextOffset={catalogPage.nextOffset}
-            initialHasMore={catalogPage.hasMore}
-            restoreTargetCount={restoreTargetCount}
-            playlists={videoPlaylists}
-            isSignedIn={Boolean(user)}
-          />
+          <CatalogGrid initialPage={catalogPage} viewerPromise={viewerPromise} hasSession={hasSession} />
         ) : filteredPerformances.length > 0 ? (
-          <div
-            className="grid gap-[22px]"
-            style={{ gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))" }}
-          >
-            {filteredPerformances.map((p) => (
-              <PerformanceCard
-                key={p.videoId}
-                performance={p}
-                playlists={videoPlaylists}
-                isSignedIn={Boolean(user)}
-              />
-            ))}
-          </div>
+          <PerformanceGrid performances={filteredPerformances} viewerPromise={viewerPromise} hasSession={hasSession} />
         ) : (
           <>
             <div className="rounded-xl border border-dashed border-border px-6 py-8 text-center">

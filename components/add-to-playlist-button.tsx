@@ -17,7 +17,8 @@ export function AddToPlaylistButton({
   returnPath = "/",
 }: {
   item: PlaylistItem;
-  playlists: PlaylistSummary[];
+  /** Null while the listener's playlists are still loading. */
+  playlists: PlaylistSummary[] | null;
   isSignedIn: boolean;
   returnPath?: string;
 }) {
@@ -35,6 +36,7 @@ export function AddToPlaylistButton({
     return (
       <Link
         href={{ pathname: "/login", query: { next: returnPath } }}
+        prefetch={false}
         className="inline-flex min-h-9 shrink-0 items-center rounded-md border border-input px-2.5 py-1.5 text-[12px] font-medium text-muted-foreground transition-colors hover:border-primary hover:text-foreground sm:min-h-0"
       >
         + Add to playlist
@@ -86,7 +88,9 @@ export function AddToPlaylistButton({
           <div className="px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
             {playlistLabel}
           </div>
-          {playlists.length === 0 ? (
+          {playlists === null ? (
+            <p className="px-2 py-2 text-[12px] text-muted-foreground" role="status">Loading your playlists…</p>
+          ) : playlists.length === 0 ? (
             <div className="px-2 py-2">
               <p className="text-[12px] text-muted-foreground">
                 Create a {isSong ? "song" : "video"} playlist first.

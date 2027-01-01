@@ -1,8 +1,16 @@
 import "server-only";
 
+import { unstable_cache } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createPublicClient } from "@/lib/supabase/public";
 import { createClient } from "@/lib/supabase/server";
-import { getPerformance, getPerformanceDetail } from "@/lib/data";
+import {
+  PUBLIC_CATALOG_CACHE_TAG,
+  PUBLIC_PROFILES_CACHE_TAG,
+  concertCommunityCacheTag,
+  getPerformance,
+  getPerformanceDetail,
+} from "@/lib/data";
 import { formatProfileLabel, getProfilesByUserId, type PublicProfile } from "@/lib/profile-data";
 import type {
   PerformanceCutKey,
@@ -86,8 +94,10 @@ function mapPresets(
   }));
 }
 
+type ReadClient = Awaited<ReturnType<typeof createClient>> | ReturnType<typeof createPublicClient>;
+
 async function loadPresets(
-  client: Awaited<ReturnType<typeof createClient>>,
+  client: ReadClient,
   videoId: string,
   variantKey?: PerformanceCutKey,
 ) {
@@ -117,7 +127,7 @@ async function loadPresets(
 }
 
 async function loadPerformanceCutVariants(
-  client: Awaited<ReturnType<typeof createClient>>,
+  client: ReadClient,
   videoId: string,
 ) {
   const [variantsResult, songsResult] = await Promise.all([
@@ -158,6 +168,29 @@ async function loadPerformanceCutVariants(
       description: variant.description,
       songs: songsByVariant.get(variant.variant_key) ?? [],
     } satisfies PerformanceCutVariant));
+}
+
+const PUBLIC_CONCERT_REVALIDATE_SECONDS = 300;
+
+/** Approved timelines are the same for everyone. Editors read them live instead. */
+function getPublicCutVariants(videoId: string) {
+  return unstable_cache(
+    () => loadPerformanceCutVariants(createPublicClient(), videoId),
+    ["public-cut-variants-v1", videoId],
+    { tags: [PUBLIC_CATALOG_CACHE_TAG], revalidate: PUBLIC_CONCERT_REVALIDATE_SECONDS },
+  )();
+}
+
+/** What a signed-out visitor may see: published presets only, enforced by RLS. */
+function getPublicPresets(videoId: string, variantKey: PerformanceCutKey) {
+  return unstable_cache(
+    () => loadPresets(createPublicClient(), videoId, variantKey),
+    ["public-presets-v1", videoId, variantKey],
+    {
+      tags: [concertCommunityCacheTag(videoId), PUBLIC_PROFILES_CACHE_TAG],
+      revalidate: PUBLIC_CONCERT_REVALIDATE_SECONDS,
+    },
+  )();
 }
 
 export async function getListeningPresets(videoId: string, variantKey?: PerformanceCutKey) {
@@ -266,14 +299,18 @@ export async function getPerformanceWithSelectedPreset(
 ) {
   const [performance, cutVariants] = await Promise.all([
     getPerformanceDetail(videoId, userId ?? null),
-    loadPerformanceCutVariants(await createClient(), videoId),
+    getPublicCutVariants(videoId),
   ]);
   if (!performance) return { performance, selectedPreset: null, selectedCut: null, cutVariants, presets: [] };
   const selectedCut = cutVariants.find((variant) => variant.key === (cutKey ?? "no-audience"))
     ?? cutVariants.find((variant) => variant.key === "no-audience")
     ?? null;
   const activeVariantKey = selectedCut?.key ?? "no-audience";
-  const presets = await getListeningPresets(videoId, activeVariantKey);
+  // A signed-in listener can also see their own hidden presets, so that read stays personal.
+  const [presets, selectedPresetId] = await Promise.all([
+    userId ? getListeningPresets(videoId, activeVariantKey) : getPublicPresets(videoId, activeVariantKey),
+    userId && previewPresetId === undefined ? getSelectedPresetId(videoId, userId, activeVariantKey) : null,
+  ]);
   const performanceWithCut = applyPerformanceCut(performance, selectedCut);
   if (previewPresetId !== undefined) {
     const selectedPreset = previewPresetId === "ground-truth"
@@ -289,7 +326,6 @@ export async function getPerformanceWithSelectedPreset(
   }
   if (!userId) return { performance: performanceWithCut, selectedPreset: null, selectedCut, cutVariants, presets };
 
-  const selectedPresetId = await getSelectedPresetId(videoId, userId, activeVariantKey);
   const selectedPreset = presets.find((preset) => preset.id === selectedPresetId) ?? null;
   return {
     performance: applyListeningPreset(performanceWithCut, selectedPreset),

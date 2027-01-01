@@ -1,11 +1,11 @@
 "use server";
 
 import { randomUUID, timingSafeEqual } from "node:crypto";
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { endAdminSession, isAdminSession, startAdminSession } from "@/lib/admin-session";
-import { PUBLIC_CATALOG_CACHE_TAG } from "@/lib/data";
+import { PUBLIC_CATALOG_CACHE_TAG, concertCommunityCacheTag } from "@/lib/data";
 import { formatProfileLabel, getUserProfile } from "@/lib/profile-data";
 import { getAdminTruthRequest, getPerformanceForRevision } from "@/lib/review-data";
 import { draftChanged, validateTimelineDraft } from "@/lib/review-utils";
@@ -154,6 +154,7 @@ export async function submitListeningPreset(
     return { error: "Could not publish this listening preset. Try again." };
   }
 
+  updateTag(concertCommunityCacheTag(videoId));
   revalidatePath(`/video/${videoId}`);
   revalidatePath(`/review/${videoId}`);
   return { success: `Published “${name}”.` };
@@ -315,7 +316,7 @@ async function saveGroundTruth(
   const result = Array.isArray(data) ? data[0] : data;
   if (!result) return { error: "The timeline update returned no result." };
 
-  revalidateTag(PUBLIC_CATALOG_CACHE_TAG, "max");
+  updateTag(PUBLIC_CATALOG_CACHE_TAG);
 
   return {
     error: null,
@@ -431,6 +432,7 @@ export async function hideListeningPreset(
     .update({ status: nextStatus, updated_at: new Date().toISOString() })
     .eq("id", presetId);
   if (error) return { error: "Could not update that preset." };
+  updateTag(concertCommunityCacheTag(preset.performance_video_id));
   revalidatePath(`/video/${preset.performance_video_id}`);
   revalidatePath("/review");
   return { success: nextStatus === "hidden" ? "Preset hidden." : "Preset published." };
