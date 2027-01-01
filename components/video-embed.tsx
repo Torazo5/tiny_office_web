@@ -18,15 +18,22 @@ import {
 } from "@/lib/playback-fade";
 import { trackEvent } from "@/components/analytics";
 import {
-  createYouTubePlayer,
+  advancePersistentYouTubePlayer,
+  claimPersistentYouTubePlayer,
   isYouTubePlayer,
   loadYouTubeIframeApi,
+  releasePersistentYouTubePlayer,
   type YouTubePlayer,
 } from "@/lib/youtube-iframe-api";
 
 const YOUTUBE_PLAYER_PLAYING = 1;
 const YOUTUBE_PLAYER_BUFFERING = 3;
 const YOUTUBE_PLAYER_ENDED = 0;
+const AUTOPLAY_COUNTDOWN_SECONDS = 5;
+
+function autoplayDeadline() {
+  return Date.now() + AUTOPLAY_COUNTDOWN_SECONDS * 1000;
+}
 
 function autoplayHref(nextVideoId: string, onlySongs: boolean) {
   const query = new URLSearchParams({ autoplay: "1" });
@@ -44,12 +51,15 @@ export function VideoEmbed({
   duration,
   autoplayVideoIds,
   autoplayCandidates,
+  autoplayStarts,
   shouldAutoplay,
 }: {
   videoId: string;
   duration: number;
   autoplayVideoIds: string[];
   autoplayCandidates: AutoplayCandidate[];
+  /** First-song start time by video id, so the next concert can start before its page loads. */
+  autoplayStarts: Record<string, number>;
   shouldAutoplay: boolean;
 }) {
   const {
@@ -88,6 +98,9 @@ export function VideoEmbed({
   const shouldAutoplayRef = useRef(shouldAutoplay);
   const nextAutoplayVideoIdRef = useRef<string | null>(null);
   const playAnotherVideoRef = useRef<() => void>(() => undefined);
+  const countdownTimerRef = useRef<number | null>(null);
+  const autoplayStopAtRef = useRef<number | null>(null);
+  const [autoplayCountdown, setAutoplayCountdown] = useState<number | null>(null);
   const [isPlayerReady, setIsPlayerReady] = useState(false);
   const [playerState, setPlayerState] = useState<number | null>(null);
   const [volume, setVolume] = useState(100);
@@ -118,14 +131,42 @@ export function VideoEmbed({
     return isYouTubePlayer(player) ? player : null;
   }
 
-  function playAnotherVideo() {
-    if (!autoplayEnabledRef.current || isAutoplayNavigatingRef.current) return;
-    const nextVideoId = nextAutoplayVideoIdRef.current;
-    if (!nextVideoId) return;
+  function cancelAutoplayCountdown() {
+    if (countdownTimerRef.current !== null) window.clearInterval(countdownTimerRef.current);
+    countdownTimerRef.current = null;
+    setAutoplayCountdown(null);
+  }
 
+  /** Called when a concert ends: counts down, then starts the next one. */
+  function playAnotherVideo() {
+    if (!autoplayEnabledRef.current || isAutoplayNavigatingRef.current || countdownTimerRef.current !== null) return;
+    if (!nextAutoplayVideoIdRef.current) return;
+
+    // Count against the clock: hidden tabs can delay or skip ticks.
+    const deadline = autoplayDeadline();
+    setAutoplayCountdown(AUTOPLAY_COUNTDOWN_SECONDS);
+    countdownTimerRef.current = window.setInterval(() => {
+      // The viewer replayed or scrubbed back, so stay on this concert.
+      if (getPlayer()?.getPlayerState() === YOUTUBE_PLAYER_PLAYING) return cancelAutoplayCountdown();
+      const remaining = Math.round((deadline - Date.now()) / 1000);
+      if (remaining > 0) return setAutoplayCountdown(remaining);
+      cancelAutoplayCountdown();
+      startNextVideo();
+    }, 1000);
+  }
+
+  function startNextVideo() {
+    const nextVideoId = nextAutoplayVideoIdRef.current;
+    if (!autoplayEnabledRef.current || !nextVideoId) return;
+
+    advancePersistentYouTubePlayer(nextVideoId, autoplayStarts[nextVideoId] ?? 0, getPlayer()?.getVolume() ?? volumeRef.current);
     isAutoplayNavigatingRef.current = true;
     router.push(autoplayHref(nextVideoId, onlySongModeRef.current));
   }
+
+  useEffect(() => () => {
+    if (countdownTimerRef.current !== null) window.clearInterval(countdownTimerRef.current);
+  }, []);
 
   function setPlayerVolume(player: YouTubePlayer, nextVolume: number) {
     const normalizedVolume = Math.min(100, Math.max(0, Math.round(nextVolume)));
@@ -135,6 +176,7 @@ export function VideoEmbed({
   }
 
   function seekTo(seconds: number, allowSeekAhead: boolean) {
+    cancelAutoplayCountdown();
     const nextTime = Math.min(Math.max(0, seconds), safeDuration);
     getPlayer()?.seekTo(nextTime, allowSeekAhead);
     previousTimeRef.current = nextTime;
@@ -223,7 +265,9 @@ export function VideoEmbed({
       if (!activePlayer) return clearTransition();
       activePlayer.seekTo(end, true);
       activePlayer.pauseVideo();
+      activePlayer.setVolume(volume);
       previousTimeRef.current = end;
+      autoplayStopAtRef.current = end;
       setStartAt(end);
       clearTransition();
       onStopped?.();
@@ -238,12 +282,14 @@ export function VideoEmbed({
 
   useEffect(() => {
     let cancelled = false;
+    let stopPlacing = () => {};
 
     void loadYouTubeIframeApi()
       .then((api) => {
-        if (cancelled || !playerHostRef.current) return;
+        const slot = playerHostRef.current;
+        if (cancelled || !slot) return;
 
-        const player = createYouTubePlayer(api, playerHostRef.current, videoIdRef.current, {
+        const frame = claimPersistentYouTubePlayer(api, videoIdRef.current, initialStart, {
           onReady: (event) => {
             if (cancelled || !isYouTubePlayer(event.target)) return;
             playerRef.current = event.target;
@@ -251,7 +297,7 @@ export function VideoEmbed({
             previousTimeRef.current = currentTime;
             trackingTimeRef.current = currentTime;
             setCurrentTime(currentTime);
-            setPlayerVolume(event.target, event.target.getVolume());
+            setPlayerVolume(event.target, event.volume ?? event.target.getVolume());
             setPlayerState(event.target.getPlayerState());
             setIsPlayerReady(true);
             if (shouldAutoplayRef.current) event.target.playVideo();
@@ -259,7 +305,9 @@ export function VideoEmbed({
           onStateChange: (event) => {
             if (cancelled || !isYouTubePlayer(event.target)) return;
             const player = event.target;
-            if (event.data === YOUTUBE_PLAYER_ENDED) playAnotherVideoRef.current();
+            // Scrubbing back just after the end can send a stray ENDED mid-video.
+            const isAtEnd = player.getCurrentTime() >= player.getDuration() - 5;
+            if (event.data === YOUTUBE_PLAYER_ENDED && isAtEnd) playAnotherVideoRef.current();
             if (event.data === YOUTUBE_PLAYER_PLAYING) {
               const currentTime = player.getCurrentTime();
               const song = songsRef.current.find((item) => currentTime >= item.clipStart && currentTime < item.clipEnd);
@@ -276,9 +324,27 @@ export function VideoEmbed({
             }
             setPlayerState(event.data);
           },
-        }, initialStart);
+        });
 
-        if (player) playerRef.current = player;
+        const place = () => {
+          const rect = slot.getBoundingClientRect();
+          Object.assign(frame.style, {
+            left: `${rect.left + window.scrollX}px`,
+            top: `${rect.top + window.scrollY}px`,
+            width: `${rect.width}px`,
+            height: `${rect.height}px`,
+            visibility: "visible",
+          });
+        };
+        place();
+        const observer = new ResizeObserver(place);
+        observer.observe(slot);
+        observer.observe(document.body);
+        window.addEventListener("resize", place);
+        stopPlacing = () => {
+          observer.disconnect();
+          window.removeEventListener("resize", place);
+        };
       })
       .catch(() => {
         // Native YouTube controls remain available if the API is unavailable.
@@ -286,15 +352,21 @@ export function VideoEmbed({
 
     return () => {
       cancelled = true;
+      stopPlacing();
       clearTransition();
-      const player = playerRef.current;
-      if (isYouTubePlayer(player)) player.destroy();
+      releasePersistentYouTubePlayer(isAutoplayNavigatingRef.current);
       playerRef.current = null;
     };
   }, [initialStart, setCurrentTime]);
 
   useEffect(() => {
     if (!isPlayerReady || seekRequestId === 0) return;
+    // Picking a song cancels the countdown; the end-of-concert stop also seeks, and must not.
+    if (startAt !== autoplayStopAtRef.current && countdownTimerRef.current !== null) {
+      window.clearInterval(countdownTimerRef.current);
+      countdownTimerRef.current = null;
+      setAutoplayCountdown(null);
+    }
     previousTimeRef.current = startAt;
     trackingTimeRef.current = startAt;
     const player = playerRef.current;
@@ -433,7 +505,10 @@ export function VideoEmbed({
             <button
               type="button"
               aria-pressed={autoplayEnabled}
-              onClick={() => setAutoplayEnabled(!autoplayEnabled)}
+              onClick={() => {
+                if (autoplayEnabled) cancelAutoplayCountdown();
+                setAutoplayEnabled(!autoplayEnabled);
+              }}
               className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-1.5 text-[11px] font-semibold transition-colors ${
                 autoplayEnabled
                   ? "border-primary/60 bg-primary/15 text-primary"
@@ -466,7 +541,14 @@ export function VideoEmbed({
       />
 
       <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground" role="status" aria-live="polite">
-        {autoplayEnabled
+        {autoplayCountdown !== null ? (
+          <>
+            Next concert starts in {autoplayCountdown}s.{" "}
+            <button type="button" onClick={cancelAutoplayCountdown} className="font-semibold text-primary underline-offset-2 hover:underline">
+              Cancel
+            </button>
+          </>
+        ) : autoplayEnabled
           ? `Autoplay is on: when this concert ends, ${isSignedIn && autoplayCandidates.length > 0 ? "one of your most-played Tiny Desk concerts" : "a different Tiny Desk concert"} will start${onlySongMode ? " in Only songs mode" : ""}.`
           : "Autoplay is off: playback will stop when this concert ends."}
       </p>

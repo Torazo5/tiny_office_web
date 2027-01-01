@@ -3,6 +3,30 @@
 Use this file for major errors and their outcomes. Do not include secrets,
 tokens, personal data, or full environment-variable values.
 
+### 2027-01-01 — Video was black after autoplay moved to the next concert
+
+- **Symptom and impact:** After an autoplay hand-off the next concert was audible but the video area was black, both on returning to the tab and while watching.
+- **Root cause / evidence:** The persistent player frame in `<body>` had `z-index: 0`. The next page is added to `<body>` after it, so the page's black video box painted over the player. Earlier checks read the player state but not what was on screen.
+- **Systems and files:** `lib/youtube-iframe-api.ts`.
+- **Resolution / next action:** Raised the frame to `z-index: 1`, still below menus (20) and dialogs (50). Re-check on the Vercel preview.
+- **Verification:** Reproduced in Chrome with real YouTube playback on a stub page, then confirmed by screenshots and hit-testing: returning to the tab, a second autoplay while visible, browser back, picking a song during the countdown, and the playback settings dialog over the player. `npm test` (33/33) and ESLint passed. `npm run build` compiled and type-checked, then stopped because no Supabase database is configured locally.
+
+### 2027-01-01 — Autoplay started the next concert late and silently
+
+- **Symptom and impact:** After a concert ended, the next one could play at volume 0, and in a background tab it could start 20-30s late instead of 5s.
+- **Root cause / evidence:** YouTube's `getVolume()` reads 0 just after `loadVideoById`, and the next page saved that as the viewer's volume. Playback also waited for the next page to load, and a silent background tab on a busy machine gets little time to run. Separately, YouTube can send a stray ENDED event when a viewer scrubs back right after the end.
+- **Systems and files:** `components/video-embed.tsx`, `lib/youtube-iframe-api.ts`, `app/video/[id]/page.tsx`.
+- **Resolution / next action:** The player loads the next concert as soon as the countdown ends, and the page adopts it with the volume carried over. Replaying, scrubbing, or picking a song cancels the countdown. Re-check on the Vercel preview with real data.
+- **Verification:** Real YouTube playback in Chrome, using the real player component on a stub page: hidden tab, Only songs, slow next page, replay, scrub, Cancel, and leaving mid-switch all passed. `npm test` (33/33), ESLint and `tsc` passed. `npm run build` compiled and type-checked, then stopped at page-data collection because no Supabase database is configured locally.
+
+### 2026-11-27 — Background-tab autoplay build verification blocked by missing Supabase env
+
+- **Symptom and impact:** The production build for the 5-second autoplay countdown and hidden-tab autoplay could not finish, and the background-tab flow has not been browser-verified.
+- **Root cause / evidence:** This worktree has no local env file. `npm run build` compiled and finished TypeScript, then failed during page-data collection because `NEXT_PUBLIC_SITE_URL` and the public Supabase variables are unset.
+- **Systems and files:** Local environment configuration, `components/video-embed.tsx`, `lib/youtube-iframe-api.ts`.
+- **Resolution / next action:** Verified on the Vercel preview instead. The first version reloaded the player when the viewer returned to the tab; it now keeps one YouTube iframe alive across concert pages. Re-check on the preview: a concert ending in a background tab should continue ~5s later with no reload when you return.
+- **Verification:** `npm test` passed all 33 tests; ESLint passed on the changed files; Next compiled and type-checked successfully.
+
 ### 2026-09-22 — Autoplay production-build verification blocked by Turbopack worker permissions
 
 - **Symptom and impact:** The production build could not complete while verifying preloaded autoplay and weighted listener preferences, so browser-level transition verification remains pending.

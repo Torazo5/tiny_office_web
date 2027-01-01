@@ -80,6 +80,9 @@ export default async function VideoPage({
               duration={performance.duration}
               autoplayVideoIds={autoplayVideoOptions.map((option) => option.performanceVideoId)}
               autoplayCandidates={autoplayCandidates}
+              autoplayStarts={Object.fromEntries(
+                autoplayVideoOptions.map((option) => [option.performanceVideoId, option.songClips[0]?.clipStart ?? 0]),
+              )}
               shouldAutoplay={requestedAutoplay === "1"}
             />
             <VideoFeatureHints />
