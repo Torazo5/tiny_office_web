@@ -201,7 +201,8 @@ export function claimPersistentYouTubePlayer(
   }
 
   const frame = document.createElement("div");
-  frame.style.cssText = "position:absolute;z-index:0;overflow:hidden;border-radius:9px;visibility:hidden;";
+  // Above the page slot: a newly navigated page lands after this frame in <body> and would cover it at 0.
+  frame.style.cssText = "position:absolute;z-index:1;overflow:hidden;border-radius:9px;visibility:hidden;";
   const host = document.createElement("div");
   frame.append(host);
   document.body.append(frame);

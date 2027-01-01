@@ -3,6 +3,14 @@
 Use this file for major errors and their outcomes. Do not include secrets,
 tokens, personal data, or full environment-variable values.
 
+### 2027-01-01 — Video was black after autoplay moved to the next concert
+
+- **Symptom and impact:** After an autoplay hand-off the next concert was audible but the video area was black, both on returning to the tab and while watching.
+- **Root cause / evidence:** The persistent player frame in `<body>` had `z-index: 0`. The next page is added to `<body>` after it, so the page's black video box painted over the player. Earlier checks read the player state but not what was on screen.
+- **Systems and files:** `lib/youtube-iframe-api.ts`.
+- **Resolution / next action:** Raised the frame to `z-index: 1`, still below menus (20) and dialogs (50). Re-check on the Vercel preview.
+- **Verification:** Reproduced in Chrome with real YouTube playback on a stub page, then confirmed by screenshots and hit-testing: returning to the tab, a second autoplay while visible, browser back, picking a song during the countdown, and the playback settings dialog over the player. `npm test` (33/33) and ESLint passed. `npm run build` compiled and type-checked, then stopped because no Supabase database is configured locally.
+
 ### 2027-01-01 — Autoplay started the next concert late and silently
 
 - **Symptom and impact:** After a concert ended, the next one could play at volume 0, and in a background tab it could start 20-30s late instead of 5s.
