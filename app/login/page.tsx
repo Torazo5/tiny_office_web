@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Header } from "@/components/header";
 import { HomeLink } from "@/components/home-link";
@@ -27,12 +28,17 @@ export default async function LoginPage({ searchParams }: {
         <p className="mt-5 mb-8 text-[19px] leading-relaxed text-muted-foreground">
           Use your Google account to save playlists and liked songs, rate concerts, write reviews and correct song times.
         </p>
-        {/* Always the same sentence: what is in the address can be written by anyone. */}
-        {error !== undefined && <p role="alert" className="mb-6 text-[17px] text-destructive">Sign-in didn&apos;t finish. Please try again.</p>}
+        {/* Only fixed sentences: what is in the address can be written by anyone. */}
+        {error === "cancelled" && <p role="status" className="mb-6 text-[17px]">You cancelled signing in. You can try again whenever you like.</p>}
+        {error !== undefined && error !== "cancelled" && <p role="alert" className="mb-6 text-[17px] text-destructive">Sign-in didn&apos;t finish. Please try again.</p>}
         <LoginForm nextPath={nextPath} />
         <HomeLink className="mt-8 inline-flex min-h-11 items-center text-[17px] font-semibold underline underline-offset-4 hover:text-primary">
           Keep listening without an account
         </HomeLink>
+        <p className="mt-6 text-[16px] text-muted-foreground">
+          What Tiny Office stores is in the{" "}
+          <Link href="/privacy" className="underline underline-offset-4 hover:text-foreground">privacy policy</Link>.
+        </p>
       </main>
     </>
   );

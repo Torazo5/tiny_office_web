@@ -12,7 +12,7 @@ import { isAdminSession } from "@/lib/admin-session";
 import { getCurrentUser, hasSessionCookie } from "@/lib/auth";
 import { getUserProfile } from "@/lib/profile-data";
 import { getLatestResolvedTruthRequest } from "@/lib/review-data";
-import { Dices, Info, ListMusic, MessageSquarePlus, Package } from "lucide-react";
+import { Dices, Info, ShieldCheck, ListMusic, MessageSquarePlus, Package } from "lucide-react";
 
 async function ResolvedRequestNotice() {
   const user = await getCurrentUser();
@@ -60,6 +60,7 @@ export async function HeaderNav({ user, isOverlay = false }: { user?: HeaderUser
           : <SignInItem />}
         <Link href="/song-request" className={menuItemClass}><MessageSquarePlus aria-hidden className={menuIconClass} />Song request</Link>
         <Link href="/about" className={menuItemClass}><Info aria-hidden className={menuIconClass} />About</Link>
+        <Link href="/privacy" className={menuItemClass}><ShieldCheck aria-hidden className={menuIconClass} />Privacy policy</Link>
       </SiteMenu>
       <FeedbackDialog />
     </>

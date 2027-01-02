@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { isListedAdmin } from "../lib/admin-users.ts";
+import { exchangeErrorCode, returnedSignInError } from "../lib/sign-in-error.ts";
 import { safeNext } from "../lib/safe-next.ts";
 
 test("a normal path is kept, with its query and hash", () => {
@@ -41,4 +42,20 @@ test("without a list nobody is an admin", () => {
     assert.equal(isListedAdmin(list, "aa-1"), false);
     assert.equal(isListedAdmin(list, ""), false);
   }
+});
+
+test("only turning back at Google counts as cancelling", () => {
+  const read = (query) => returnedSignInError(new URLSearchParams(query));
+  assert.equal(read("error=access_denied&error_description=Some+text").isCancelled, true);
+  assert.equal(read("error=access_denied&error_code=signup_disabled").isCancelled, false);
+  assert.equal(read("error=server_error&error_code=unexpected_failure").isCancelled, false);
+  assert.equal(read("").isCancelled, false);
+});
+
+test("only short error names reach the log", () => {
+  const { error, code } = returnedSignInError(new URLSearchParams({ error: "server_error", error_code: "a\nfake line user@example.com" }));
+  assert.equal(error, "server_error");
+  assert.equal(code, "unreadable");
+  assert.equal(exchangeErrorCode({ code: "bad_code_verifier", name: "AuthApiError" }), "bad_code_verifier");
+  assert.equal(exchangeErrorCode({ name: "AuthRetryableFetchError" }), "AuthRetryableFetchError");
 });

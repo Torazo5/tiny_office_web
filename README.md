@@ -67,6 +67,7 @@ Never expose `SUPABASE_SECRET_KEY`, `ADMIN_PASSWORD`, or
 | `/review` | Admin queue for listed accounts, behind a password, and preset moderation |
 | `/review/[id]` | Timeline editor for presets, truth requests, and main-truth updates |
 | `/login` | Google sign-in |
+| `/privacy` | Privacy policy. Google's app settings point here, so keep the address |
 
 ## Product behavior
 

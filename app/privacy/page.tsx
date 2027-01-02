@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 const CONTACT_EMAIL = "torazo.tokuda@gmail.com";
 
-const linkClass = "text-primary underline decoration-primary/40 underline-offset-2 transition-colors hover:text-foreground";
+const linkClass = "text-primary underline underline-offset-4 transition-colors hover:text-foreground";
 
 function ExternalLink({ href, children }: { href: string; children: React.ReactNode }) {
   return <a className={linkClass} href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
@@ -16,9 +16,9 @@ function ExternalLink({ href, children }: { href: string; children: React.ReactN
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="mt-8">
-      <h2 className="text-[17px] font-semibold text-foreground">{title}</h2>
-      <div className="mt-2 space-y-3 [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5">{children}</div>
+    <section className="mt-10">
+      <h2 className="text-[25px] leading-tight font-extrabold">{title}</h2>
+      <div className="mt-3 space-y-4 [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5">{children}</div>
     </section>
   );
 }
@@ -26,12 +26,12 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 export default function PrivacyPage() {
   return (
     <>
-      <Header />
-      <main className="mx-auto w-full max-w-6xl p-4 sm:p-8">
-        <div className="max-w-2xl text-[15px] leading-relaxed text-foreground/85">
-          <h1 className="text-[26px] font-semibold tracking-tight text-foreground">Privacy policy</h1>
-          <p className="mt-2 text-[13px] text-muted-foreground">Last updated January 2, 2027</p>
-          <p className="mt-4">
+      <Header user={null} />
+      <main className="mx-auto w-full max-w-2xl p-4 pb-16 sm:p-8">
+        <div className="text-[18px] leading-relaxed [overflow-wrap:anywhere]">
+          <h1 className="text-[40px] leading-none font-extrabold sm:text-[56px]">Privacy policy</h1>
+          <p className="mt-4 text-[16px] text-muted-foreground">Last updated January 2, 2027</p>
+          <p className="mt-6">
             Tiny Office is a fan project run by one person, for listening to Tiny Desk concerts song by song. It is
             independent and is not affiliated with or endorsed by NPR or YouTube. You can listen without an account.
             There are no ads, and your data is not sold.
