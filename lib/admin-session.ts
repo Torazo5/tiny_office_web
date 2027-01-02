@@ -2,6 +2,7 @@ import "server-only";
 
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
+import { isListedAdmin } from "@/lib/admin-users";
 
 const ADMIN_COOKIE = "tiny-office-admin";
 const ADMIN_SESSION_TTL_SECONDS = 60 * 60 * 8;
@@ -36,7 +37,13 @@ function isValidToken(token: string | undefined, userId: string) {
   return actualBuffer.length === expectedBuffer.length && timingSafeEqual(actualBuffer, expectedBuffer);
 }
 
+/** Only these accounts can unlock admin mode, or keep using it. */
+export function mayBeAdmin(userId: string) {
+  return isListedAdmin(process.env.ADMIN_USER_IDS, userId);
+}
+
 export async function isAdminSession(userId: string) {
+  if (!mayBeAdmin(userId)) return false;
   const cookieStore = await cookies();
   try {
     return isValidToken(cookieStore.get(ADMIN_COOKIE)?.value, userId);

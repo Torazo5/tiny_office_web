@@ -3,9 +3,8 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { Menu, MessageSquare, X } from "lucide-react";
+import { menuItemClass } from "@/components/account-parts";
 import { OPEN_FEEDBACK_EVENT } from "@/components/feedback-dialog";
-
-export const menuItemClass = "flex min-h-12 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[18px] font-semibold tracking-[-0.015em] transition-colors hover:bg-foreground/10";
 
 /**
  * Every place on the site. On the crate page it opens over the crate. Elsewhere

@@ -1,32 +1,18 @@
-import { type EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
 import { recordProductEvent } from "@/lib/product-events";
-
-function safeNext(value: string | null) {
-  return value && value.startsWith("/") && !value.startsWith("//") ? value : "/";
-}
+import { safeNext } from "@/lib/safe-next";
+import { createClient } from "@/lib/supabase/server";
 
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
   const code = requestUrl.searchParams.get("code");
-  const tokenHash = requestUrl.searchParams.get("token_hash");
-  const type = requestUrl.searchParams.get("type") as EmailOtpType | null;
   const next = safeNext(requestUrl.searchParams.get("next"));
-  const supabase = await createClient();
 
-  let error: { message: string } | null = null;
-  if (code) {
-    ({ error } = await supabase.auth.exchangeCodeForSession(code));
-  } else if (tokenHash && type) {
-    ({ error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash }));
-  } else {
-    error = { message: "Missing authentication callback parameters." };
-  }
-
-  if (error) {
+  // Without a code the visitor cancelled at Google, or opened this address directly.
+  const isSignedIn = code !== null && !(await (await createClient()).auth.exchangeCodeForSession(code)).error;
+  if (!isSignedIn) {
     const errorUrl = new URL("/login", requestUrl.origin);
-    errorUrl.searchParams.set("error", error.message);
+    errorUrl.searchParams.set("error", "1");
     errorUrl.searchParams.set("next", next);
     return NextResponse.redirect(errorUrl);
   }

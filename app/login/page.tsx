@@ -1,26 +1,38 @@
-import Link from "next/link";
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { Header } from "@/components/header";
+import { HomeLink } from "@/components/home-link";
 import { LoginForm } from "@/components/login-form";
+import { getCurrentUser, hasSessionCookie } from "@/lib/auth";
+import { safeNext } from "@/lib/safe-next";
 
-export default async function LoginPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ error?: string; next?: string }>;
+export const metadata: Metadata = { title: "Sign in | Tiny Office" };
+
+const AFTER_SIGN_IN = "/playlists";
+
+export default async function LoginPage({ searchParams }: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { error, next } = await searchParams;
+  const wanted = safeNext(next, AFTER_SIGN_IN);
+  // Coming back here after signing in would go round in circles.
+  const nextPath = /^\/login(?=$|[/?#])/.test(wanted) ? AFTER_SIGN_IN : wanted;
+  if (await hasSessionCookie() && await getCurrentUser()) redirect(nextPath);
+
   return (
     <>
       <Header user={null} />
-      <main className="mx-auto w-full max-w-[520px] p-4 sm:p-8">
-        <h1 className="mb-2 text-2xl font-semibold text-foreground">Sign in</h1>
-        <p className="mb-6 text-sm text-muted-foreground">
-          Use Google or an email and password to revise timelines, rate performances, write reviews, and save playlists.
+      <main className="mx-auto w-full max-w-[560px] px-4 pt-10 pb-16 sm:px-8 sm:pt-[12vh]">
+        <h1 className="text-[40px] leading-none font-extrabold tracking-[-0.045em] sm:text-[56px]">Sign in</h1>
+        <p className="mt-5 mb-8 text-[19px] leading-relaxed text-muted-foreground">
+          Use your Google account to save playlists and liked songs, rate concerts, write reviews and correct song times.
         </p>
-        {error && <p className="mb-4 text-sm text-primary">{error}</p>}
-        <LoginForm nextPath={next} />
-        <Link href="/" className="mt-6 inline-block text-sm text-muted-foreground hover:text-foreground">
-          Back to browse
-        </Link>
+        {/* Always the same sentence: what is in the address can be written by anyone. */}
+        {error !== undefined && <p role="alert" className="mb-6 text-[17px] text-destructive">Sign-in didn&apos;t finish. Please try again.</p>}
+        <LoginForm nextPath={nextPath} />
+        <HomeLink className="mt-8 inline-flex min-h-11 items-center text-[17px] font-semibold underline underline-offset-4 hover:text-primary">
+          Keep listening without an account
+        </HomeLink>
       </main>
     </>
   );
