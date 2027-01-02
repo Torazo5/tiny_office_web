@@ -33,7 +33,7 @@ touches what is playing. The other pages work as before, in the same style.
 ### A new concert
 
 It appears under "New arrivals" until it has a line in `data/genres.json`.
-`"unsure": true` marks a genre worth a second look (45 now). `focus` is where the
+`"unsure": true` marks a genre worth a second look (none now). `focus` is where the
 faces are from left (0) to right (100); leave it out for the middle.
 
 ### Decision: the crate stays the phone default while playing
