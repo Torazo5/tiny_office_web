@@ -26,7 +26,7 @@ touches what is playing. The other pages work as before, in the same style.
   first. Until then a record shows its sleeve color. When the crate is spread
   out, it only keeps its front picture ready.
 - **Reduced motion** places things at once, without travelling.
-- **The video moves into the bar** while a dialog, the tips or the menu is open
+- **The video moves into the bar** while a dialog or the tips are open
   over a concert page, so nothing covers it.
 
 ### A new concert
