@@ -1,0 +1,30 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+import { recordListeningProgress } from "@/app/listening/actions";
+import { trackEvent } from "@/components/analytics";
+import { ConcertPlayback, INITIAL_PLAYBACK_STATE, type PlayableConcert, type PlaybackState } from "@/lib/concert-playback";
+import { loadYouTubeIframeApi, mountYouTubeFrame } from "@/lib/youtube-iframe-api";
+
+/** The site's one concert player. It lives as long as the tab does not load a new document. */
+export const concertPlayback = new ConcertPlayback({
+  mountVideo: async (videoId, startSeconds, events) =>
+    mountYouTubeFrame(await loadYouTubeIframeApi(), videoId, startSeconds, events),
+  fetchNextConcert: async (videoId) => {
+    const response = await fetch(`/api/next-concert?after=${encodeURIComponent(videoId)}`);
+    return response.ok ? await response.json() as PlayableConcert : null;
+  },
+  recordProgress: (videoId, seconds) => void recordListeningProgress(videoId, seconds).catch(() => undefined),
+  onSongStarted: (performanceVideoId, songIndex) =>
+    trackEvent({ eventName: "song_play_started", source: "video_embed", performanceVideoId, songIndex }),
+  storage: () => window.sessionStorage,
+});
+
+/** Re-renders only when the selected value changes, so select the smallest thing you need. */
+export function useConcertPlayback<Value>(select: (state: PlaybackState) => Value) {
+  return useSyncExternalStore(
+    concertPlayback.subscribe,
+    () => select(concertPlayback.getState()),
+    () => select(INITIAL_PLAYBACK_STATE),
+  );
+}

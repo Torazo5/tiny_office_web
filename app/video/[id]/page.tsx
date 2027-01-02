@@ -13,7 +13,7 @@ import { PresetPicker } from "@/components/preset-picker";
 import { ReviewLikeButton } from "@/components/review-like-button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { getCurrentUser } from "@/lib/auth";
-import { getPlaylistVideoOptions, getPlaylists } from "@/lib/data";
+import { getPlaylists } from "@/lib/data";
 import { getPerformanceWithSelectedPreset } from "@/lib/review-data";
 import { getUserAutoplayCandidates, getUserEngagement, getUserSongHeartKeys } from "@/lib/engagement-data";
 import { getPlaybackDefaults } from "@/lib/profile-data";
@@ -34,13 +34,12 @@ export default async function VideoPage({
     autoplay: requestedAutoplay,
   } = await searchParams;
   const user = await getCurrentUser();
-  const [{ performance, presets, selectedPreset, selectedCut }, engagement, heartedSongKeys, playlists, playbackDefaults, autoplayVideoOptions, autoplayCandidates] = await Promise.all([
+  const [{ performance, presets, selectedPreset, selectedCut }, engagement, heartedSongKeys, playlists, playbackDefaults, autoplayCandidates] = await Promise.all([
     getPerformanceWithSelectedPreset(id, user?.id, previewPresetId),
     getUserEngagement(id, user?.id),
     getUserSongHeartKeys(user?.id),
     getPlaylists(user?.id ?? null),
     user ? getPlaybackDefaults(user.id) : Promise.resolve(DEFAULT_PLAYBACK_SETTINGS),
-    getPlaylistVideoOptions(),
     getUserAutoplayCandidates(user?.id),
   ]);
   if (!performance) notFound();
@@ -67,24 +66,21 @@ export default async function VideoPage({
     <>
       <Header />
       <PlayerProvider
-        initialStart={initialSong?.clipStart ?? performance.songs[0]?.clipStart ?? 0}
-        songs={performance.songs}
+        concert={{
+          videoId: performance.videoId,
+          artist: performance.artist,
+          duration: performance.duration,
+          songs: performance.songs,
+        }}
+        requestedStart={initialSong?.clipStart ?? null}
+        shouldAutoplay={requestedAutoplay === "1"}
         initialPlaybackSettings={playbackDefaults}
         initialOnlySongMode={requestedOnlySongs === "1"}
         isSignedIn={Boolean(user)}
       >
         <main className="grid min-w-0 items-start gap-8 p-4 sm:p-8 lg:grid-cols-2 lg:gap-5">
           <div className="min-w-0">
-            <VideoEmbed
-              videoId={performance.videoId}
-              duration={performance.duration}
-              autoplayVideoIds={autoplayVideoOptions.map((option) => option.performanceVideoId)}
-              autoplayCandidates={autoplayCandidates}
-              autoplayStarts={Object.fromEntries(
-                autoplayVideoOptions.map((option) => [option.performanceVideoId, option.songClips[0]?.clipStart ?? 0]),
-              )}
-              shouldAutoplay={requestedAutoplay === "1"}
-            />
+            <VideoEmbed hasFavourites={autoplayCandidates.length > 0} />
             <VideoFeatureHints />
 
             <h1 className="text-2xl font-bold text-foreground mb-1.5">{performance.artist}</h1>
