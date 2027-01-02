@@ -56,7 +56,7 @@ Never expose `SUPABASE_SECRET_KEY`, `ADMIN_PASSWORD`, or
 
 | Route | Purpose |
 |---|---|
-| `/` | Browse and search performances |
+| `/` | The record crate: every concert, by genre, with search (see `docs/new-ui.md`) |
 | `/artists/[slug]` | Crawlable artist pages with linked Tiny Desk concerts |
 | `/concerts/[slug]` | Crawlable concert pages with descriptions and setlists |
 | `/video/[id]` | YouTube performance player, song timeline, ratings, reviews, and presets |

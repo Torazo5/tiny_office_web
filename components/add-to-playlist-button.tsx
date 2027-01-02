@@ -92,7 +92,15 @@ export function AddToPlaylistButton({
   }
 
   return (
-    <div ref={rootRef} className="relative">
+    <div
+      ref={rootRef}
+      className="relative"
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !isOpen) return;
+        setIsOpen(false);
+        rootRef.current?.querySelector("button")?.focus();
+      }}
+    >
       <button
         type="button"
         onClick={() => {
@@ -110,7 +118,6 @@ export function AddToPlaylistButton({
       {isOpen && (
         <div
           ref={revealMenu}
-          onKeyDown={(event) => { if (event.key === "Escape") setIsOpen(false); }}
           className={`absolute top-full z-20 mt-1.5 w-[min(18rem,calc(100vw-2rem))] scroll-mb-4 rounded-xl bg-popover p-2 text-popover-foreground shadow-[0_18px_50px_#0009] ${isIcon ? "right-0" : "left-0"}`}>
           <div className="px-3 py-1.5 text-[15px] font-semibold text-muted-foreground">
             {playlistLabel}

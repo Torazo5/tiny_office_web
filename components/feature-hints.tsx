@@ -77,6 +77,9 @@ const ADVENTURE_PLAY_STEPS: HintStep[] = [
   },
 ];
 
+/** The tallest tip, in pixels. */
+const CARD_HEIGHT = 264;
+
 function subscribe(onStoreChange: () => void) {
   if (typeof window === "undefined") return () => undefined;
   window.addEventListener("storage", onStoreChange);
@@ -182,27 +185,30 @@ function GuidedHints({
   }
 
   const cardWidth = Math.min(360, window.innerWidth - 32);
-  const cardLeft = Math.min(Math.max(16, targetRect.left), window.innerWidth - cardWidth - 16);
   // The player bar stays on top of everything, so the tip keeps clear of it.
   const roomBottom = window.innerHeight - parseFloat(getComputedStyle(document.body).paddingBottom || "0");
-  const cardAboveTarget = targetRect.bottom + 250 > roomBottom - 16;
-  const cardTop = cardAboveTarget
-    ? Math.max(16, targetRect.top - 244)
-    : Math.min(targetRect.bottom + 18, roomBottom - 236);
+  const roomRight = window.innerWidth - parseFloat(getComputedStyle(document.body).paddingRight || "0");
+  const isBelow = targetRect.bottom + CARD_HEIGHT + 34 <= roomBottom;
+  const isBeside = !isBelow && targetRect.top < CARD_HEIGHT + 34 && (targetRect.right + cardWidth + 34 <= roomRight || targetRect.left >= cardWidth + 34);
+  const cardLeft = !isBeside
+    ? Math.min(Math.max(16, targetRect.left), roomRight - cardWidth - 16)
+    : targetRect.right + cardWidth + 34 <= roomRight ? targetRect.right + 18 : targetRect.left - cardWidth - 18;
+  const cardTop = isBeside
+    ? `${Math.round(Math.max(16, Math.min(targetRect.top, roomBottom - CARD_HEIGHT - 16)))}px`
+    : isBelow
+      ? `${Math.round(targetRect.bottom + 18)}px`
+      : `max(16px, calc(${Math.round(targetRect.top - 18)}px - 100%))`;
 
   return (
     <>
       <div className="fixed inset-0 z-50 bg-black/70" aria-hidden="true" />
       <aside
         className="fixed top-0 left-0 z-[70] w-[calc(100%-2rem)] rounded-xl bg-popover p-5 shadow-2xl"
-        style={{ width: cardWidth, transform: `translate(${Math.round(cardLeft)}px, ${Math.round(cardTop)}px)` }}
+        style={{ width: cardWidth, transform: `translate(${Math.round(cardLeft)}px, ${cardTop})` }}
         aria-live="polite"
         aria-label={`Feature hint ${stepIndex + 1} of ${steps.length}`}
       >
-        <span
-          aria-hidden="true"
-          className={`absolute left-7 h-3 w-3 rotate-45 bg-popover ${cardAboveTarget ? "-bottom-1.5" : "-top-1.5"}`}
-        />
+        {!isBeside && <span aria-hidden="true" className={`absolute left-7 h-3 w-3 rotate-45 bg-popover ${isBelow ? "-top-1.5" : "-bottom-1.5"}`} />}
       <div className="flex items-center justify-between gap-3">
         <span className="font-mono text-[14px] font-semibold text-primary">
           Tip {stepIndex + 1} of {steps.length}

@@ -454,6 +454,7 @@ body:has(.crate-home) {
 }
 
 .grid-label {
+  overflow-wrap: anywhere;
   display: -webkit-box;
   height: 64px;
   padding-top: 8px;

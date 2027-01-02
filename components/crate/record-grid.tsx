@@ -34,7 +34,7 @@ const Card = memo(function Card({ index, record, isSelected, onSelect }: {
     <li>
       <button type="button" className="grid-card" data-index={index} aria-pressed={isSelected} onClick={() => onSelect(index)}>
         <span className="grid-cover">
-          <RecordImage videoId={record.videoId} focus={record.focus} sizes="(max-width: 767px) 40vw, 260px" />
+          <RecordImage videoId={record.videoId} focus={record.focus} sizes="(max-width: 767px) 27vw, 260px" />
         </span>
         <span className="grid-label">{record.artist}</span>
       </button>

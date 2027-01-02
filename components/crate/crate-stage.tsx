@@ -78,7 +78,7 @@ export const CrateStage = memo(function CrateStage({ ref, crate, initialIndex, i
   const gapRef = useRef<HTMLElement>(null);
   const engineRef = useRef<ReturnType<typeof createEngine> | null>(null);
   // What the server drew. Later changes are made by the engine, not by React.
-  const [drawn] = useState(() => ({ crate, index: initialIndex }));
+  const [drawn] = useState(() => ({ crate, index: initialIndex, isHidden }));
   const latest = useRef({ crate, onFront, onPlay, onDividerPressed });
 
   useLayoutEffect(() => {
@@ -91,6 +91,7 @@ export const CrateStage = memo(function CrateStage({ ref, crate, initialIndex, i
       stack: stackRef.current!,
       gapProbe: gapRef.current!,
       index: drawn.index,
+      isHidden: drawn.isHidden,
       latest,
     });
     engineRef.current = engine;
@@ -130,7 +131,7 @@ export const CrateStage = memo(function CrateStage({ ref, crate, initialIndex, i
           const depth = index - drawn.index;
           const item = drawn.crate.itemAt(index);
           const record = item?.kind === "record" ? item.record : null;
-          const hasPicture = record && depth >= 0 && depth <= 1;
+          const hasPicture = record && depth >= 0 && depth <= (drawn.isHidden ? 0 : 1);
           return (
             <div
               key={slot}
@@ -150,7 +151,7 @@ export const CrateStage = memo(function CrateStage({ ref, crate, initialIndex, i
                     alt=""
                     draggable={false}
                     decoding={depth === 0 ? "sync" : "async"}
-                    fetchPriority={depth === 0 ? "high" : "low"}
+                    fetchPriority={depth === 0 && !drawn.isHidden ? "high" : "low"}
                     className="record-image"
                     data-ready={Boolean(hasPicture)}
                     data-video={hasPicture ? record.videoId : undefined}
@@ -170,11 +171,12 @@ export const CrateStage = memo(function CrateStage({ ref, crate, initialIndex, i
   );
 });
 
-function createEngine({ stage, stack, gapProbe, index: startIndex, latest }: {
+function createEngine({ stage, stack, gapProbe, index: startIndex, isHidden: startsHidden, latest }: {
   stage: HTMLElement;
   stack: HTMLElement;
   gapProbe: HTMLElement;
   index: number;
+  isHidden: boolean;
   latest: React.RefObject<{ crate: Crate; onFront: (index: number) => void; onPlay: () => void; onDividerPressed: (index: number) => void }>;
 }) {
   const crate = () => latest.current.crate;
@@ -195,7 +197,7 @@ function createEngine({ stage, stack, gapProbe, index: startIndex, latest }: {
 
   let frame = 0;
   let last = 0;
-  let isHidden = false;
+  let isHidden = startsHidden;
   let readyBehind = READY_BEFORE_TOUCH;
   let front = startIndex;
   let size = { gap: 30, names: 6, width: 0, height: 0, stageHeight: 0, windowWidth: 0, windowHeight: 0 };
@@ -246,7 +248,8 @@ function createEngine({ stage, stack, gapProbe, index: startIndex, latest }: {
     const center = Math.round(motion.target);
     for (const p of motion.positions()) {
       const distance = p - center;
-      if (distance < -IN_FRONT || distance > readyBehind) continue;
+      // Spread out, only the front record is kept ready, for the way back.
+      if (isHidden ? distance !== 0 : distance < -IN_FRONT || distance > readyBehind) continue;
       const slot = slotAt(p);
       const record = slot.index === null ? undefined : crate().recordAt(slot.index);
       if (record) loadPicture(slot, record.videoId);
@@ -500,6 +503,7 @@ function createEngine({ stage, stack, gapProbe, index: startIndex, latest }: {
     setHidden(next: boolean) {
       isHidden = next;
       if (next) wake();
+      else loadPictures();
     },
     /** The rest of the crate arrived, or it was updated on the server. */
     crateChanged() {
