@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import { PlayerControls } from "@/components/player-controls";
 import { PlaybackCustomizer } from "@/components/playback-customizer";
 import { SongHeartButton } from "@/components/song-heart-button";
@@ -758,7 +759,6 @@ export function PlaylistPlayer({
   const currentTrack = tracks[Math.min(currentIndex, tracks.length - 1)];
   const isPlaying = playerState === PLAYER_PLAYING;
   const isBuffering = playerState === PLAYER_BUFFERING;
-  const kindLabel = playlistType === "songs" ? "Song playlist" : "Video playlist";
   const { start: timelineStart, end: timelineEnd } = timelineBounds(currentTrack);
   const hasSongNavigation = playlistType === "videos" && currentTrack.songClips.some((song) => song.clipEnd > song.clipStart);
   const previousSongTarget = hasSongNavigation
@@ -769,10 +769,10 @@ export function PlaylistPlayer({
     : null;
 
   return (
-    <section className="mb-8 max-w-[980px] rounded-xl border border-border bg-card p-4 sm:p-5">
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_240px]">
+    <section className="mb-10">
+      <div className="grid items-start gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] short:grid-cols-[minmax(0,1fr)]">
         <div className="min-w-0">
-          <div className="relative aspect-video overflow-hidden rounded-lg border border-border bg-black">
+          <div className="relative aspect-video min-h-[200px] overflow-hidden rounded-[10px] bg-black max-sm:-mx-4 max-sm:rounded-none">
             <div ref={playerHostRef} className="absolute inset-0 h-full w-full" aria-label="Playlist player" />
           </div>
 
@@ -820,7 +820,6 @@ export function PlaylistPlayer({
               if (player) setPlayerVolume(player, nextVolume);
             }}
             playButtonHintTarget={playButtonHintTarget}
-            compact
           />
 
           <PlaybackCustomizer
@@ -832,33 +831,20 @@ export function PlaylistPlayer({
 
         <div className="space-y-4">
           {sidebarHeader}
-          <Link
-            href={`/video/${currentTrack.performanceVideoId}`}
-            className="group block rounded-xl border border-border bg-secondary/25 p-4 transition-colors hover:border-primary/55 hover:bg-secondary/50"
-          >
-          <div className="flex items-center justify-between gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-primary">
-            <span>Now playing</span>
-            <span>{isBuffering ? "Loading…" : `${currentIndex + 1} / ${tracks.length}`}</span>
+          <div>
+            <p className="font-mono text-[16px] font-semibold text-muted-foreground">
+              {isBuffering ? "Loading…" : `${currentIndex + 1} of ${tracks.length}`} · {playlistType === "songs" ? "Songs" : onlySongMode ? "Whole concerts, songs only" : "Whole concerts"}
+            </p>
+            <h2 className="mt-2 text-[32px] leading-none font-extrabold tracking-[-0.045em] [overflow-wrap:anywhere] sm:text-[40px]">{currentTrack.title}</h2>
+            {currentTrack.artist !== currentTrack.title && <p className="mt-2 text-[20px] font-semibold">{currentTrack.artist}</p>}
+            <p className="mt-2 line-clamp-2 text-[16px] text-muted-foreground">{currentTrack.performanceLabel}</p>
+            <Link
+              href={`/video/${currentTrack.performanceVideoId}`}
+              className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg bg-foreground/10 px-4 text-[17px] font-semibold transition-colors hover:bg-foreground/20"
+            >
+              Concert page <ArrowRight aria-hidden size={18} />
+            </Link>
           </div>
-          <h2 className="mt-3 line-clamp-2 text-[15px] font-semibold text-foreground">{currentTrack.title}</h2>
-          <p className="mt-1 truncate text-[12px] text-muted-foreground">{currentTrack.artist}</p>
-          <div className="mt-4 border-t border-border/80 pt-3">
-            <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">From this performance</div>
-            <div className="mt-1 line-clamp-2 text-[12.5px] font-medium text-foreground">{currentTrack.performanceLabel}</div>
-            <div className="mt-1 text-[11px] text-muted-foreground">{playlistType === "songs" ? "Song clip" : "Full performance"} · {kindLabel}</div>
-          </div>
-          <span className="mt-4 inline-flex text-[12px] font-semibold text-primary transition-transform group-hover:translate-x-0.5">
-            Open performance →
-          </span>
-          <p className="mt-4 border-t border-border/80 pt-3 text-[11.5px] leading-relaxed text-muted-foreground">
-            One player stays mounted while the next {playlistType === "songs" ? "song clip" : "performance"} loads in place.
-            {playlistType === "videos"
-              ? onlySongMode
-                ? " Gaps between mapped songs are skipped."
-                : " This performance plays from start to finish."
-              : ""}
-          </p>
-          </Link>
           {currentTrack.songIndex !== null && songHeartReturnPath && (
             <SongHeartButton
               key={`${currentTrack.performanceVideoId}:${currentTrack.songIndex}`}

@@ -2,7 +2,7 @@
 export function StarRating({
   rating,
   outOf = 5,
-  size = "text-sm",
+  size = "text-[17px]",
 }: {
   rating: number;
   outOf?: number;
@@ -22,10 +22,10 @@ export function StarRating({
                   ? "text-primary"
                   : fill === "half"
                   ? "bg-clip-text text-transparent"
-                  : "text-muted"
+                  : "text-foreground/25"
             }`}
             style={fill === "half" ? {
-              backgroundImage: "linear-gradient(to right, var(--primary) 50%, var(--muted) 50%)",
+              backgroundImage: "linear-gradient(to right, var(--primary) 50%, color-mix(in srgb, var(--foreground) 25%, transparent) 50%)",
             } : undefined}
           >
             ★

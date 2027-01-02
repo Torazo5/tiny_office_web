@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { SlidersHorizontal, Sparkles } from "lucide-react";
+import { useEffect, useState, useTransition } from "react";
+import { SlidersHorizontal } from "lucide-react";
 import { savePlaybackDefaults } from "@/app/profile/actions";
+import { useCoveredPage } from "@/lib/site-playback";
 import {
   matchingPlaybackPresetId,
   PLAYBACK_PRESETS,
@@ -28,6 +29,17 @@ export function PlaybackCustomizer({
   const [draft, setDraft] = useState(settings);
   const [message, setMessage] = useState<string | null>(null);
   const [isSaving, startSaving] = useTransition();
+  useCoveredPage(open);
+  useEffect(() => {
+    if (!open) return;
+    const closeWithKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      setConfirmDefault(false);
+    };
+    document.addEventListener("keydown", closeWithKey);
+    return () => document.removeEventListener("keydown", closeWithKey);
+  }, [open]);
   const selectedPresetId = matchingPlaybackPresetId(draft);
 
   function apply() {
@@ -60,18 +72,7 @@ export function PlaybackCustomizer({
 
   return (
     <div className="mt-3">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/30 bg-secondary/25 px-3 py-2.5">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-primary/35 bg-primary/10 text-primary shadow-[0_0_18px_oklch(0.68_0.17_25_/_0.15)]">
-            <Sparkles aria-hidden size={15} />
-          </span>
-          <div>
-          <div className="text-[12px] font-semibold text-foreground">Playback controls</div>
-          <p className="text-[11px] text-muted-foreground">
-            {secondsLabel(settings.gapSeconds)} gap · {secondsLabel(settings.fadeOutSeconds)} out · {secondsLabel(settings.fadeInSeconds)} in · built-in {settings.builtInFade ? "on" : "off"}
-          </p>
-          </div>
-        </div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <button
           type="button"
           onClick={() => {
@@ -80,33 +81,36 @@ export function PlaybackCustomizer({
             setOpen(true);
           }}
           data-feature-hint="playback-settings"
-          className="group inline-flex items-center gap-1.5 rounded-md border border-primary/45 bg-primary/10 px-2.5 py-1.5 text-[12px] font-semibold text-primary transition-all hover:-translate-y-px hover:bg-primary hover:text-primary-foreground hover:shadow-[0_0_18px_oklch(0.68_0.17_25_/_0.25)]"
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-foreground/10 px-3.5 text-[17px] font-semibold transition-colors hover:bg-foreground/20"
         >
-          <SlidersHorizontal aria-hidden size={14} className="transition-transform group-hover:rotate-12" />
-          Customize
+          <SlidersHorizontal aria-hidden size={18} />
+          Gaps and fades
         </button>
+        <p className="font-mono text-[15px] text-muted-foreground">
+          {secondsLabel(settings.gapSeconds)} gap · {secondsLabel(settings.fadeOutSeconds)} out · {secondsLabel(settings.fadeInSeconds)} in · built-in fades {settings.builtInFade ? "on" : "off"}
+        </p>
       </div>
-      {message && <p className="mt-2 text-[11.5px] text-success">{message}</p>}
+      {message && <p className="mt-2 text-[16px] text-success">{message}</p>}
 
       {open && (
-        <div className="fixed inset-x-0 top-0 bottom-[var(--player-bar-height,0px)] z-50 flex items-end bg-black/70 p-3 sm:items-center sm:justify-center" role="presentation">
+        <div className="fixed top-0 right-(--player-bar-width) bottom-(--player-bar-height) left-0 z-70 flex items-end bg-black/70 p-3 sm:items-center sm:justify-center" role="presentation">
           <section
             role="dialog"
             aria-modal="true"
             aria-labelledby="playback-customizer-title"
-            className="max-h-full w-full max-w-lg overflow-y-auto rounded-xl border border-border bg-card p-4 shadow-2xl sm:p-5"
+            className="max-h-full w-full max-w-lg overflow-y-auto rounded-xl bg-card p-4 shadow-2xl sm:p-5"
           >
             {confirmDefault ? (
               <div>
-                <h2 id="playback-customizer-title" className="text-base font-semibold text-foreground">Make this your default?</h2>
-                <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
+                <h2 id="playback-customizer-title" className="text-[25px] leading-tight font-extrabold">Make this your default?</h2>
+                <p className="mt-2 text-[16px] leading-relaxed text-muted-foreground">
                   These settings are already applied here. Save them to your account to start every playlist, adventure, and song-only video this way.
                 </p>
                 <div className="mt-5 flex flex-wrap justify-end gap-2">
-                  <button type="button" onClick={close} className="rounded-lg border border-input px-3 py-2 text-[12.5px] font-medium text-muted-foreground hover:text-foreground">
+                  <button type="button" onClick={close} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-foreground/10 px-4 text-[16px] font-semibold transition-colors hover:bg-foreground/20">
                     Keep for now
                   </button>
-                  <button type="button" onClick={saveAsDefault} disabled={isSaving} className="rounded-lg bg-primary px-3 py-2 text-[12.5px] font-semibold text-primary-foreground disabled:opacity-60">
+                  <button type="button" onClick={saveAsDefault} disabled={isSaving} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-4.5 text-[17px] font-bold text-primary-foreground transition-[transform,opacity] active:scale-[0.97] disabled:opacity-60">
                     {isSaving ? "Saving…" : "Save as default"}
                   </button>
                 </div>
@@ -115,10 +119,10 @@ export function PlaybackCustomizer({
               <div>
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <h2 id="playback-customizer-title" className="text-base font-semibold text-foreground">Customize playback</h2>
-                  <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">Built-in fades use each overlap record&apos;s validated window and override the generic fade timing when available.</p>
+                    <h2 id="playback-customizer-title" className="text-[25px] leading-tight font-extrabold">Customize playback</h2>
+                  <p className="mt-1 text-[15px] leading-relaxed text-muted-foreground">Built-in fades use each overlap record&apos;s validated window and override the generic fade timing when available.</p>
                   </div>
-                  <button type="button" onClick={close} className="rounded-md px-2 py-1 text-[12px] text-muted-foreground hover:text-foreground" aria-label="Close playback customization">Close</button>
+                  <button type="button" onClick={close} className="rounded-md px-2 py-1 text-[15px] text-muted-foreground hover:text-foreground" aria-label="Close playback customization">Close</button>
                 </div>
                 <div className="mt-5 grid gap-2 sm:grid-cols-3">
                   {PLAYBACK_PRESETS.map((preset) => (
@@ -127,19 +131,19 @@ export function PlaybackCustomizer({
                       type="button"
                       onClick={() => setDraft(preset.settings)}
                       aria-pressed={selectedPresetId === preset.id}
-                      className={`rounded-lg border p-3 text-left transition-colors ${
+                      className={`rounded-lg p-3 text-left transition-colors ${
                         selectedPresetId === preset.id
-                          ? "border-primary bg-primary/10 shadow-sm"
-                          : "border-input bg-secondary/30 hover:border-primary/50"
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-foreground/10 hover:bg-foreground/20"
                       }`}
                     >
-                      <span className="flex items-center gap-1.5 text-[12px] font-semibold text-foreground">
+                      <span className="flex flex-wrap items-center gap-x-1.5 text-[17px] font-bold">
                         {preset.name}
                         {preset.id === "default" && (
-                          <span className="rounded-full bg-primary/15 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wide text-primary">Recommended</span>
+                          <span className="text-[14px] font-semibold opacity-75">Recommended</span>
                         )}
                       </span>
-                      <span className="mt-1 block text-[11px] leading-snug text-muted-foreground">{preset.description}</span>
+                      <span className="mt-1 block text-[15px] leading-snug opacity-80">{preset.description}</span>
                     </button>
                   ))}
                 </div>
@@ -149,7 +153,7 @@ export function PlaybackCustomizer({
                     ["fadeOutSeconds", "Fade out"],
                     ["fadeInSeconds", "Fade in"],
                   ] as const).map(([key, label]) => (
-                    <label key={key} className="block text-[12px] font-medium text-foreground">
+                    <label key={key} className="block text-[17px] font-semibold">
                       {label}
                       <div className="mt-1.5 flex items-center rounded-lg border border-input bg-secondary px-2.5 focus-within:border-primary">
                         <input
@@ -159,30 +163,30 @@ export function PlaybackCustomizer({
                           step="0.1"
                           value={draft[key]}
                           onChange={(event) => setDraft((current) => ({ ...current, [key]: event.target.valueAsNumber }))}
-                          className="h-9 min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none"
+                          className="h-11 min-w-0 flex-1 bg-transparent text-[17px] text-foreground outline-none"
                         />
-                        <span className="text-[11px] text-muted-foreground">sec</span>
+                        <span className="text-[14px] text-muted-foreground">sec</span>
                       </div>
                     </label>
                   ))}
                 </div>
-                <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-lg border border-input bg-secondary/30 p-3">
-                  <input type="checkbox" checked={draft.cutAudience} onChange={(event) => setDraft((current) => ({ ...current, cutAudience: event.target.checked }))} className="mt-0.5 accent-primary" />
+                <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-lg bg-foreground/8 p-3">
+                  <input type="checkbox" checked={draft.cutAudience} onChange={(event) => setDraft((current) => ({ ...current, cutAudience: event.target.checked }))} className="mt-1 size-5 shrink-0 accent-primary" />
                   <span>
-                    <span className="block text-[12.5px] font-medium text-foreground">Cut audience between songs</span>
-                    <span className="mt-0.5 block text-[11.5px] leading-relaxed text-muted-foreground">Use mapped song boundaries to skip applause and spoken interludes. It applies wherever the performance has song timing.</span>
+                    <span className="block text-[17px] font-semibold">Cut audience between songs</span>
+                    <span className="mt-0.5 block text-[15px] leading-relaxed text-muted-foreground">Use mapped song boundaries to skip applause and spoken interludes. It applies wherever the performance has song timing.</span>
                   </span>
                 </label>
-                <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-lg border border-primary/30 bg-primary/5 p-3">
-                  <input type="checkbox" checked={draft.builtInFade} onChange={(event) => setDraft((current) => ({ ...current, builtInFade: event.target.checked }))} className="mt-0.5 accent-primary" />
+                <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-lg bg-foreground/8 p-3">
+                  <input type="checkbox" checked={draft.builtInFade} onChange={(event) => setDraft((current) => ({ ...current, builtInFade: event.target.checked }))} className="mt-1 size-5 shrink-0 accent-primary" />
                   <span>
-                    <span className="block text-[12.5px] font-medium text-foreground">Use built-in overlap fades</span>
-                    <span className="mt-0.5 block text-[11.5px] leading-relaxed text-muted-foreground">On by default. Uses report-provided fade timing for the 117 resolved overlap boundaries; unresolved records play without an invented fade.</span>
+                    <span className="block text-[17px] font-semibold">Use built-in overlap fades</span>
+                    <span className="mt-0.5 block text-[15px] leading-relaxed text-muted-foreground">On by default. Uses report-provided fade timing for the 117 resolved overlap boundaries; unresolved records play without an invented fade.</span>
                   </span>
                 </label>
                 <div className="mt-5 flex justify-end gap-2">
-                  <button type="button" onClick={close} className="rounded-lg border border-input px-3 py-2 text-[12.5px] font-medium text-muted-foreground hover:text-foreground">Cancel</button>
-                  <button type="button" onClick={apply} className="rounded-lg bg-primary px-3 py-2 text-[12.5px] font-semibold text-primary-foreground">Apply</button>
+                  <button type="button" onClick={close} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-foreground/10 px-4 text-[16px] font-semibold transition-colors hover:bg-foreground/20">Cancel</button>
+                  <button type="button" onClick={apply} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-4.5 text-[17px] font-bold text-primary-foreground transition-[transform,opacity] active:scale-[0.97]">Apply</button>
                 </div>
               </div>
             )}

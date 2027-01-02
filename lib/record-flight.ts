@@ -16,16 +16,23 @@ type Flight = {
   /** How far it is lifted on the way, in pixels. */
   lift?: number;
   duration?: number;
+  /** Off at once and then settling, for a flight that answers a press. */
+  isQuick?: boolean;
+  /** Melts into what it lands on over the last stretch. */
+  isMelting?: boolean;
   zIndex: number;
 };
 
 const STEPS = 30;
+/** The part of the flight after which a melting picture starts to fade. */
+export const MELTS_AT = 0.8;
 /** The player bar is at 80. */
 export const UNDER_PLAYER = 70;
 /** Above the page, but under a video that sits on it. */
 export const ON_PAGE = 0;
 
-const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+const easeBoth = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+const easeOut = (t: number) => 1 - (1 - t) ** 3;
 
 export function prefersStillness() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -36,7 +43,7 @@ export function recordPicture(videoId: string, size: "mqdefault" | "hqdefault" |
 }
 
 /** Returns the animation, or null when nothing should move. */
-export function flyRecord({ videoId, from, to, focus = 50, lift = 0, duration = 460, zIndex }: Flight): Animation | null {
+export function flyRecord({ videoId, from, to, focus = 50, lift = 0, duration = 460, isQuick = false, isMelting = false, zIndex }: Flight): Animation | null {
   if (prefersStillness() || from.width < 1 || to.width < 1) return null;
   const frame = document.createElement("div");
   frame.className = "record-flight";
@@ -67,7 +74,7 @@ export function flyRecord({ videoId, from, to, focus = 50, lift = 0, duration = 
   const innerFrames: Keyframe[] = [];
   for (let step = 0; step <= STEPS; step += 1) {
     const t = step / STEPS;
-    const k = ease(t);
+    const k = isQuick ? easeOut(t) : easeBoth(t);
     const mix = (a: number, b: number) => a + (b - a) * k;
     const scaleX = mix(from.width, to.width) / width;
     const scaleY = mix(from.height, to.height) / height;
@@ -78,6 +85,7 @@ export function flyRecord({ videoId, from, to, focus = 50, lift = 0, duration = 
     innerFrames.push({ transform: `scale(${even / scaleX}, ${even / scaleY})` });
   }
   document.body.append(frame);
+  if (isMelting) inner.animate([{ opacity: 1 }, { opacity: 1, offset: MELTS_AT }, { opacity: 0 }], { duration, fill: "both" });
   inner.animate(innerFrames, { duration, fill: "both" });
   const animation = frame.animate(outerFrames, { duration, fill: "both" });
   animation.finished.catch(() => undefined).then(() => frame.remove());
@@ -94,14 +102,27 @@ export function departRecord(videoId: string, from: Box, focus = 50) {
 }
 
 /** Call from a layout effect on the page it arrives at. */
-export function landRecord(videoId: string, to: Box, focus?: number) {
+export function landRecord(videoId: string, to: Box, { focus, isMelting, zIndex }: Pick<Flight, "focus" | "isMelting" | "zIndex">) {
   const flight = departing;
   departing = null;
   if (!flight || flight.videoId !== videoId || performance.now() - flight.at > PATIENCE_MS) return null;
-  return flyRecord({ videoId, from: flight.from, to, focus: focus ?? flight.focus, duration: 380, zIndex: ON_PAGE });
+  return flyRecord({ videoId, from: flight.from, to, focus: focus ?? flight.focus, duration: 420, isQuick: true, isMelting, zIndex });
+}
+
+/** The concert whose page is open. */
+let standing: string | null = null;
+
+/** Lands a record in the place of a concert page's video, and lets it leave from there. Returns what to do on leaving. */
+export function standRecord(videoId: string, slot: HTMLElement) {
+  landRecord(videoId, slot.getBoundingClientRect(), { zIndex: ON_PAGE });
+  standing = videoId;
+  return () => {
+    departRecord(videoId, slot.getBoundingClientRect());
+    standing = null;
+  };
 }
 
 /** The crate asks this first: coming back from a concert, its record should be in front. */
 export function departingVideoId() {
-  return departing && performance.now() - departing.at < PATIENCE_MS ? departing.videoId : null;
+  return standing ?? (departing && performance.now() - departing.at < PATIENCE_MS ? departing.videoId : null);
 }

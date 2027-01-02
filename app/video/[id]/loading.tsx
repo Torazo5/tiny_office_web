@@ -1,19 +1,19 @@
+import { Header } from "@/components/header";
+import { ArrivingRecord } from "@/components/arriving-record";
+
 export default function VideoLoading() {
   // Tall on purpose: a page shorter than the scroll position would lose it on refresh.
   return (
-    <main className="grid min-h-[300vh] min-w-0 items-start gap-8 p-4 sm:p-8 lg:grid-cols-2 lg:gap-5" aria-label="Loading performance">
-      <section className="min-w-0 animate-pulse space-y-4">
-        <div className="aspect-video max-w-[680px] rounded-[10px] border border-border bg-secondary" />
-        <div className="h-7 w-56 rounded bg-secondary" />
-        <div className="h-4 w-44 rounded bg-secondary/80" />
-        <div className="h-24 rounded-xl border border-border bg-secondary/60" />
-      </section>
-      <aside className="animate-pulse space-y-2">
-        <div className="h-4 w-32 rounded bg-secondary" />
-        {Array.from({ length: 7 }, (_, index) => (
-          <div key={index} className="h-16 rounded-lg bg-secondary/70" />
-        ))}
-      </aside>
-    </main>
+    <>
+      <Header user={null} />
+      <main className="grid min-h-[300vh] min-w-0 items-start gap-x-10 gap-y-8 px-4 pt-3 pb-16 md:px-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] xl:px-10 short:grid-cols-[minmax(356px,1.1fr)_minmax(0,1fr)] short:gap-x-6 short:in-data-[bar=video]:grid-cols-[minmax(0,1fr)]" aria-label="Loading concert">
+        <ArrivingRecord />
+        <section className="animate-pulse space-y-3">
+          <div className="h-11 w-64 max-w-full rounded-lg bg-secondary" />
+          <div className="mb-8 h-5 w-48 rounded bg-secondary/70" />
+          {Array.from({ length: 5 }, (_, index) => <div key={index} className="h-12 rounded-lg bg-secondary/60" />)}
+        </section>
+      </main>
+    </>
   );
 }

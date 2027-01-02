@@ -211,6 +211,11 @@ body:has(.crate-home) {
   display: none;
 }
 
+/* On its way back from a concert page. */
+[data-record-away] .crate-slot[data-front="true"] {
+  visibility: hidden !important;
+}
+
 .crate-record {
   position: absolute;
   inset: 0;

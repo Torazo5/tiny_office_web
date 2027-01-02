@@ -5,8 +5,13 @@ import { Music2, Play } from "lucide-react";
 import { PlayerControls } from "@/components/player-controls";
 import { PlaybackCustomizer } from "@/components/playback-customizer";
 import { usePlayer } from "@/components/player-context";
-import { YouTubeThumbnail } from "@/components/youtube-thumbnail";
+import { RecordPicture } from "@/components/record-picture";
+import { standRecord } from "@/lib/record-flight";
 import { concertPlayback, useConcertPlayback } from "@/lib/site-playback";
+
+const switchClass = "inline-flex min-h-11 items-center gap-2 rounded-lg px-3.5 text-[17px] font-semibold transition-[background-color,transform] duration-150 active:scale-[0.97]";
+const switchOnClass = "bg-primary text-primary-foreground";
+const switchOffClass = "bg-foreground/10 hover:bg-foreground/20";
 
 /**
  * The concert page's video area and controls. The video itself belongs to the
@@ -26,20 +31,27 @@ export function VideoEmbed({ hasFavourites }: {
   const countdown = useConcertPlayback((state) => isCurrent ? state.countdown : null);
   const safeDuration = Math.max(0, concert.duration);
 
+  // The record's picture lands here, coming from the crate, and leaves from here.
+  useLayoutEffect(() => {
+    if (slotRef.current) return standRecord(concert.videoId, slotRef.current);
+  }, [concert.videoId]);
+
   useLayoutEffect(() => {
     if (isCurrent && slotRef.current) return concertPlayback.setSlot(slotRef.current);
   }, [isCurrent]);
 
   return (
-    <div className="mb-4 md:max-w-[680px]">
-      <div className="relative aspect-video rounded-[10px] overflow-hidden border border-border bg-black">
+    <div>
+      <div className="relative aspect-video min-h-[200px] overflow-hidden rounded-[10px] bg-black max-sm:-mx-4 max-sm:rounded-none">
+        {/* Under the video, so there is a picture while YouTube loads. */}
+        {!(isOpen && !isCurrent) && <RecordPicture videoId={concert.videoId} />}
         <div ref={slotRef} className="absolute inset-0 h-full w-full" />
         {isOpen && !isCurrent && (
           <button type="button" onClick={togglePlay} aria-label={`Play ${concert.artist}`} className="group absolute inset-0 h-full w-full">
-            <YouTubeThumbnail videoId={concert.videoId} alt="" className="h-full w-full" sizes="(max-width: 768px) 100vw, 680px" />
+            <RecordPicture videoId={concert.videoId} />
             <span className="absolute inset-0 flex items-center justify-center">
-              <span className="flex size-16 items-center justify-center rounded-full bg-primary text-primary-foreground transition-transform group-hover:scale-105">
-                <Play aria-hidden size={26} className="ml-1 fill-current" />
+              <span className="flex size-18 items-center justify-center rounded-full bg-cream text-ink shadow-[0_6px_24px_#0009] transition-transform group-hover:scale-105 group-active:scale-95">
+                <Play aria-hidden size={30} className="ml-1 fill-current" />
               </span>
             </span>
           </button>
@@ -57,55 +69,44 @@ export function VideoEmbed({ hasFavourites }: {
         onSkip={(seconds) => seek(currentTime + seconds)}
         volume={volume}
         onVolumeChange={(nextVolume) => concertPlayback.setVolume(nextVolume)}
-        compact
         modeControl={
           <>
-            <button
-              type="button"
-              aria-pressed={autoplayEnabled}
-              onClick={() => setPreferences({ autoplay: !autoplayEnabled })}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-1.5 text-[11px] font-semibold transition-colors ${
-                autoplayEnabled
-                  ? "border-primary/60 bg-primary/15 text-primary"
-                  : "border-input text-muted-foreground hover:border-primary/50 hover:text-foreground"
-              }`}
-              title={autoplayEnabled ? "Turn off autoplay after this concert" : "Turn on autoplay after this concert"}
-            >
-              <Play aria-hidden size={13} className="fill-current" />
-              <span className="hidden sm:inline">Autoplay</span>
-            </button>
             <button
               type="button"
               aria-pressed={onlySongMode}
               onClick={() => setPreferences({ onlySongs: !onlySongMode })}
               data-feature-hint="only-song-mode"
-              className={`group relative inline-flex shrink-0 items-center gap-1.5 overflow-hidden rounded-md border px-2 py-1.5 text-[11px] font-semibold transition-all ${
-                onlySongMode
-                  ? "border-primary/60 bg-primary/15 text-primary shadow-[0_0_18px_oklch(0.68_0.17_25_/_0.25)]"
-                  : "border-primary/30 bg-[linear-gradient(120deg,oklch(0.68_0.17_25_/_0.12),transparent)] text-foreground hover:-translate-y-px hover:border-primary/60 hover:shadow-[0_0_16px_oklch(0.68_0.17_25_/_0.18)]"
-              }`}
-              title="Skip applause and talk between mapped songs"
+              className={`${switchClass} ${onlySongMode ? switchOnClass : switchOffClass}`}
+              title="Skip applause and talk between songs"
             >
-              <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-8 -translate-x-full skew-x-[-20deg] bg-primary/25 transition-transform duration-500 group-hover:translate-x-[430%]" />
-              <Music2 aria-hidden size={13} className="relative" />
-              <span className="relative sm:hidden">Songs</span>
-              <span className="relative hidden sm:inline">Only songs</span>
+              <Music2 aria-hidden size={18} />
+              Only songs
+            </button>
+            <button
+              type="button"
+              aria-pressed={autoplayEnabled}
+              onClick={() => setPreferences({ autoplay: !autoplayEnabled })}
+              className={`${switchClass} ${autoplayEnabled ? switchOnClass : switchOffClass}`}
+              title={autoplayEnabled ? "Turn off autoplay after this concert" : "Turn on autoplay after this concert"}
+            >
+              <Play aria-hidden size={17} className="fill-current" />
+              Autoplay
             </button>
           </>
         }
       />
 
-      <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground" role="status" aria-live="polite">
+      <p className="mt-3 text-[16px] leading-relaxed text-muted-foreground" role="status" aria-live="polite">
         {countdown !== null ? (
           <>
             Next concert starts in {countdown}s.{" "}
-            <button type="button" onClick={() => concertPlayback.cancelCountdown()} className="font-semibold text-primary underline-offset-2 hover:underline">
+            <button type="button" onClick={() => concertPlayback.cancelCountdown()} className="font-bold text-primary underline underline-offset-4">
               Cancel
             </button>
           </>
         ) : autoplayEnabled
-          ? `Autoplay is on: when this concert ends, ${isSignedIn && hasFavourites ? "one of your most-played Tiny Desk concerts" : "a different Tiny Desk concert"} will start${onlySongMode ? " in Only songs mode" : ""}.`
-          : "Autoplay is off: playback will stop when this concert ends."}
+          ? `When this concert ends, ${isSignedIn && hasFavourites ? "one of your most-played concerts" : "another concert"} starts${onlySongMode ? " in Only songs mode" : ""}.`
+          : "Playback stops when this concert ends."}
       </p>
 
       {onlySongMode && (

@@ -44,9 +44,9 @@ export function ReviewLikeButton({
       <Link
         href={{ pathname: "/login", query: { next: `/video/${videoId}` } }}
         title="Sign in to like this review"
-        className="inline-flex items-center gap-1.5 text-[11.5px] text-muted-foreground transition-colors hover:text-primary"
+        className="-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-[16px] text-muted-foreground transition-colors hover:text-primary"
       >
-        <span aria-hidden className="text-[15px] leading-none">♡</span>
+        <span aria-hidden className="text-[20px] leading-none">♡</span>
         <span>{likeCount}</span>
       </Link>
     );
@@ -61,14 +61,14 @@ export function ReviewLikeButton({
         aria-pressed={liked}
         aria-label={liked ? "Remove your like" : "Like this review"}
         title={liked ? "Remove your like" : "Like this review"}
-        className={`inline-flex items-center gap-1.5 text-[11.5px] transition-colors disabled:cursor-wait disabled:opacity-60 ${
+        className={`-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-[16px] transition-colors disabled:cursor-wait disabled:opacity-60 ${
           liked ? "text-primary" : "text-muted-foreground hover:text-primary"
         }`}
       >
-        <span aria-hidden className="text-[15px] leading-none">{liked ? "♥" : "♡"}</span>
+        <span aria-hidden className="text-[20px] leading-none">{liked ? "♥" : "♡"}</span>
         <span>{likeCount}</span>
       </button>
-      {error && <span className="text-[11px] text-primary">{error}</span>}
+      {error && <span className="text-[14px] text-destructive">{error}</span>}
     </span>
   );
 }

@@ -31,31 +31,31 @@ export default async function ProfilePage() {
   return (
     <>
       <Header />
-      <main className="mx-auto flex w-full max-w-[1180px] flex-col gap-9 p-4 sm:p-8">
-        <section className="flex flex-wrap items-end justify-between gap-5 border-b border-border pb-7">
+      <main className="flex w-full max-w-[1300px] flex-col gap-12 px-4 pt-6 pb-16 md:px-6 xl:px-10">
+        <section className="flex flex-wrap items-end justify-between gap-5">
           <div className="flex items-center gap-4">
-            <Avatar size="xl" className="border border-border bg-secondary">
+            <Avatar size="xl" className="bg-secondary">
               <AvatarImage src={profile.avatarUrl} alt={`${profile.displayName} profile picture`} />
               <AvatarFallback>{profile.displayName.slice(0, 1).toUpperCase()}</AvatarFallback>
             </Avatar>
             <div>
-              <h1 className="text-[28px] font-bold tracking-tight text-foreground">{profile.displayName}</h1>
-              <p className="mt-1 font-mono text-[12px] text-muted-foreground">@{profile.tag}</p>
-              <p className="mt-1 text-[12.5px] text-muted-foreground">Joined {formatDate(user.created_at)}</p>
+              <h1 className="text-[40px] leading-none font-extrabold tracking-[-0.045em] sm:text-[52px]">{profile.displayName}</h1>
+              <p className="mt-3 font-mono text-[15px] text-muted-foreground">@{profile.tag}</p>
+              <p className="mt-1 text-[15px] text-muted-foreground">Joined {formatDate(user.created_at)}</p>
             </div>
           </div>
-          <div className="flex flex-wrap gap-5 text-right">
+          <div className="flex flex-wrap gap-x-8 gap-y-4">
             <div>
-              <div className="font-mono text-xl font-semibold text-foreground">{stats.listenedDeskCount}</div>
-              <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Tiny Desks listened</div>
+              <div className="font-mono text-[32px] leading-tight font-extrabold text-foreground">{stats.listenedDeskCount}</div>
+              <div className="text-[16px] text-muted-foreground">Tiny Desks listened</div>
             </div>
             <div>
-              <div className="font-mono text-xl font-semibold text-foreground">{Math.round(stats.totalSecondsListened / 60)}</div>
-              <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Minutes listened</div>
+              <div className="font-mono text-[32px] leading-tight font-extrabold text-foreground">{Math.round(stats.totalSecondsListened / 60)}</div>
+              <div className="text-[16px] text-muted-foreground">Minutes listened</div>
             </div>
             <div>
-              <div className="font-mono text-xl font-semibold text-foreground">{reviews.length}</div>
-              <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Reviews</div>
+              <div className="font-mono text-[32px] leading-tight font-extrabold text-foreground">{reviews.length}</div>
+              <div className="text-[16px] text-muted-foreground">Reviews</div>
             </div>
           </div>
         </section>
@@ -70,25 +70,25 @@ export default async function ProfilePage() {
         <section>
           <div className="mb-3 flex items-end justify-between gap-3">
             <div>
-              <h2 className="text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">Your reviews</h2>
-              <p className="mt-1 text-[12.5px] text-muted-foreground">A catalogue of everything you have written.</p>
+              <h2 className="text-[25px] leading-tight font-extrabold">Your reviews</h2>
+              <p className="mt-1 text-[15px] text-muted-foreground">Everything you have written.</p>
             </div>
-            <span className="font-mono text-xs text-muted-foreground">{reviews.length}</span>
+            <span className="font-mono text-[15px] text-muted-foreground">{reviews.length}</span>
           </div>
           {reviews.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-border px-6 py-14 text-center">
-              <p className="text-sm font-semibold text-foreground">No reviews yet</p>
-              <p className="mt-1 text-[13px] text-muted-foreground">
+            <div className="rounded-xl bg-card px-6 py-14 text-center">
+              <p className="text-[17px] font-semibold text-foreground">No reviews yet</p>
+              <p className="mt-1 text-[16px] text-muted-foreground">
                 Rate a performance, then write a few words about it.
               </p>
-              <Link href="/" className="mt-4 inline-block text-[12.5px] font-medium text-primary hover:underline">
-                Browse performances →
+              <Link href="/" className="mt-4 inline-block text-[15px] font-medium text-primary underline underline-offset-4 hover:text-foreground">
+                Go to the crate
               </Link>
             </div>
           ) : (
             <div className="grid gap-4 md:grid-cols-2">
               {reviews.map((review) => (
-                <article key={review.id} className="rounded-xl border border-border bg-card/50 p-4">
+                <article key={review.id} className="rounded-xl bg-card p-4">
                   <div className="flex gap-3">
                     <Link href={`/video/${review.performanceVideoId}`} className="block h-16 w-28 shrink-0 overflow-hidden rounded-lg">
                       <YouTubeThumbnail
@@ -99,17 +99,17 @@ export default async function ProfilePage() {
                       />
                     </Link>
                     <div className="min-w-0 flex-1">
-                      <Link href={`/video/${review.performanceVideoId}`} className="truncate text-[14px] font-semibold text-foreground hover:text-primary">
+                      <Link href={`/video/${review.performanceVideoId}`} className="truncate text-[17px] font-semibold text-foreground hover:text-primary">
                         {review.artist}
                       </Link>
                       <div className="mt-1 flex items-center gap-2">
-                        <StarRating rating={review.rating} size="text-[12px]" />
-                        <span className="font-mono text-[11px] text-muted-foreground">{review.rating.toFixed(1)}</span>
+                        <StarRating rating={review.rating} size="text-[15px]" />
+                        <span className="font-mono text-[14px] text-muted-foreground">{review.rating.toFixed(1)}</span>
                       </div>
-                      <div className="mt-1 text-[11px] text-muted-foreground">{formatDate(review.createdAt)}</div>
+                      <div className="mt-1 text-[14px] text-muted-foreground">{formatDate(review.createdAt)}</div>
                     </div>
                   </div>
-                  <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">{review.text}</p>
+                  <p className="mt-3 text-[16px] leading-relaxed text-muted-foreground">{review.text}</p>
                 </article>
               ))}
             </div>

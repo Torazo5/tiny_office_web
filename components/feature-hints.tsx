@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { usePlayer } from "@/components/player-context";
+import { useCoveredPage } from "@/lib/site-playback";
 
 type HintStep = {
   target: string;
@@ -112,6 +113,7 @@ function GuidedHints({
   const [stepIndex, setStepIndex] = useState(0);
   const [targetRect, setTargetRect] = useState<DOMRect | null>(null);
   const step = steps[stepIndex];
+  useCoveredPage(!complete && Boolean(step));
 
   useEffect(() => {
     if (complete || !step) {
@@ -135,7 +137,6 @@ function GuidedHints({
       "ring-primary",
       "ring-offset-4",
       "ring-offset-background",
-      "shadow-[0_0_38px_oklch(0.68_0.17_25_/_0.45)]",
     );
     target.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
     updateTargetRect();
@@ -154,7 +155,6 @@ function GuidedHints({
         "ring-primary",
         "ring-offset-4",
         "ring-offset-background",
-        "shadow-[0_0_38px_oklch(0.68_0.17_25_/_0.45)]",
       );
     };
   }, [complete, step]);
@@ -184,18 +184,20 @@ function GuidedHints({
   const cardLeft = targetRect
     ? Math.min(Math.max(16, targetRect.left), window.innerWidth - cardWidth - 16)
     : 16;
-  const cardAboveTarget = targetRect && targetRect.bottom + 210 > window.innerHeight - 16;
+  // The player bar stays on top of everything, so the tip keeps clear of it.
+  const roomBottom = typeof window === "undefined" ? 0 : window.innerHeight - parseFloat(getComputedStyle(document.body).paddingBottom || "0");
+  const cardAboveTarget = targetRect && targetRect.bottom + 250 > roomBottom - 16;
   const cardTop = targetRect
     ? cardAboveTarget
-      ? Math.max(16, targetRect.top - 202)
-      : Math.min(targetRect.bottom + 18, window.innerHeight - 190)
+      ? Math.max(16, targetRect.top - 244)
+      : Math.min(targetRect.bottom + 18, roomBottom - 236)
     : 16;
 
   return (
     <>
-      <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-[1px]" aria-hidden="true" />
+      <div className="fixed inset-0 z-50 bg-black/70" aria-hidden="true" />
       <aside
-        className="fixed z-[70] w-[calc(100%-2rem)] rounded-xl border border-primary/50 bg-card p-4 shadow-2xl"
+        className="fixed z-[70] w-[calc(100%-2rem)] rounded-xl bg-popover p-5 shadow-2xl"
         style={{ width: cardWidth, left: cardLeft, top: cardTop }}
         aria-live="polite"
         aria-label={`Feature hint ${stepIndex + 1} of ${steps.length}`}
@@ -203,23 +205,23 @@ function GuidedHints({
         {targetRect && (
           <span
             aria-hidden="true"
-            className={`absolute left-7 h-3 w-3 rotate-45 border-primary bg-card ${
-              cardAboveTarget ? "-bottom-1.5 border-b border-r" : "-top-1.5 border-l border-t"
+            className={`absolute left-7 h-3 w-3 rotate-45 bg-popover ${
+              cardAboveTarget ? "-bottom-1.5" : "-top-1.5"
             }`}
           />
         )}
       <div className="flex items-center justify-between gap-3">
-        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-primary">
-          A quick note · {stepIndex + 1}/{steps.length}
+        <span className="font-mono text-[14px] font-semibold text-primary">
+          Tip {stepIndex + 1} of {steps.length}
         </span>
-        <button type="button" onClick={finish} className="text-[11.5px] text-muted-foreground hover:text-foreground">
+        <button type="button" onClick={finish} className="min-h-11 px-2 text-[16px] font-semibold text-muted-foreground hover:text-foreground">
           Skip tips
         </button>
       </div>
-      <h2 className="mt-2 text-sm font-semibold text-foreground">{step.title}</h2>
-      <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">{step.detail}</p>
+      <h2 className="text-[25px] leading-tight font-extrabold mt-2">{step.title}</h2>
+      <p className="mt-1 text-[15px] leading-relaxed text-muted-foreground">{step.detail}</p>
       <div className="mt-4 flex justify-end">
-        <button type="button" onClick={next} className="rounded-lg bg-primary px-3 py-2 text-[12px] font-semibold text-primary-foreground">
+        <button type="button" onClick={next} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-4.5 text-[17px] font-bold text-primary-foreground transition-[transform,opacity] active:scale-[0.97]">
           {stepIndex === steps.length - 1 ? "Done" : "Next tip"}
         </button>
       </div>

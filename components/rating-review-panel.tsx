@@ -71,24 +71,19 @@ export function RatingReviewPanel({
   }
 
   return (
-    <section className="mb-6 flex flex-col gap-4 rounded-xl border border-border bg-secondary/20 p-5 sm:p-6">
-      <div>
-        <h2 className="text-[17px] font-semibold text-foreground">Add your rating</h2>
-        <p className="mt-1 text-[13px] text-muted-foreground">Your score powers the community rating. Add a review to share the why.</p>
-      </div>
-      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
-        <span className="text-[13px] font-medium text-muted-foreground">Your rating</span>
+    <section className={`flex flex-col gap-3 ${isWriting && isSignedIn ? "sm:col-span-2" : ""}`}>
+      <h2 className="text-[25px] leading-tight font-extrabold">Your rating</h2>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {isSignedIn ? (
           <StarPicker value={rating} onChange={(value) => void handleRating(value)} disabled={isSaving} />
         ) : (
           <Link
             href={{ pathname: "/login", query: { next: `/video/${videoId}` } }}
-            className="text-[12.5px] font-medium text-primary hover:underline"
+            className="inline-flex min-h-11 items-center rounded-lg bg-foreground/10 px-4 text-[17px] font-semibold transition-colors hover:bg-foreground/20"
           >
             Sign in to rate
           </Link>
         )}
-        <div className="flex-1" />
         {isSignedIn ? (
           <button
             type="button"
@@ -96,14 +91,14 @@ export function RatingReviewPanel({
               setIsOpen(!isWriting);
               setMessage(null);
             }}
-            className="text-[12.5px] font-medium text-primary hover:underline"
+            className="inline-flex min-h-11 items-center rounded-lg bg-foreground/10 px-4 text-[17px] font-semibold transition-colors hover:bg-foreground/20"
           >
             {isWriting ? "Close review" : initialReview ? "Edit review" : "Write a review"}
           </button>
         ) : (
           <Link
             href={{ pathname: "/login", query: { next: `/video/${videoId}` } }}
-            className="text-[12.5px] font-medium text-primary hover:underline"
+            className="inline-flex min-h-11 items-center rounded-lg bg-foreground/10 px-4 text-[17px] font-semibold transition-colors hover:bg-foreground/20"
           >
             Write a review
           </Link>
@@ -111,7 +106,7 @@ export function RatingReviewPanel({
       </div>
 
       {isWriting && isSignedIn && (
-        <form onSubmit={(event) => void handleReviewSubmit(event)} className="flex flex-col gap-3 border-t border-border pt-4">
+        <form onSubmit={(event) => void handleReviewSubmit(event)} className="flex flex-col gap-3 pt-1">
           <label htmlFor={`review-${videoId}`} className="sr-only">Your review</label>
           <textarea
             id={`review-${videoId}`}
@@ -120,14 +115,14 @@ export function RatingReviewPanel({
             maxLength={5000}
             rows={6}
             placeholder="What did you think of this set?"
-            className="w-full resize-y rounded-lg border border-input bg-background px-3.5 py-3 text-[14px] leading-relaxed text-foreground outline-none placeholder:text-muted-foreground/70 focus:border-primary"
+            className="w-full resize-y rounded-lg border border-input bg-background px-3.5 py-3 text-[17px] leading-relaxed text-foreground outline-none placeholder:text-muted-foreground/70 focus:border-primary"
           />
           <div className="flex items-center justify-between gap-3">
-            <span className="text-[11px] text-muted-foreground">{reviewText.length}/5000</span>
+            <span className="text-[14px] text-muted-foreground">{reviewText.length}/5000</span>
             <button
               type="submit"
               disabled={isSaving || !reviewText.trim() || !rating}
-              className="rounded-lg bg-primary px-3.5 py-2 text-[12.5px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-4.5 text-[17px] font-bold text-primary-foreground transition-[transform,opacity] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isSaving ? "Saving…" : initialReview ? "Update review" : "Publish review"}
             </button>
@@ -135,7 +130,7 @@ export function RatingReviewPanel({
         </form>
       )}
 
-      {message && <p className="text-[12px] text-muted-foreground">{message}</p>}
+      {message && <p className="text-[15px] text-muted-foreground">{message}</p>}
     </section>
   );
 }

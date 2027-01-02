@@ -172,6 +172,17 @@ test("a page load brings the bar back paused at the same time; closing forgets i
   assert.equal(second.storage.size, 0);
 });
 
+test("the page counts as covered until the last dialog closes", (t) => {
+  const { playback } = setup(t);
+  const first = playback.coverPage();
+  const second = playback.coverPage();
+  first();
+  first();
+  assert.equal(playback.getState().isPageCovered, true);
+  second();
+  assert.equal(playback.getState().isPageCovered, false);
+});
+
 test("damaged saved playback is ignored", () => {
   for (const text of [null, "", "{", "{}", '{"concert":{"videoId":"a"}}', JSON.stringify({ concert: { ...concert("a"), songs: [{}] }, time: 5 })]) {
     assert.equal(parseSavedPlayback(text), null);

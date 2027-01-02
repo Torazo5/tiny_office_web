@@ -162,13 +162,13 @@ export function RevisionVideoPlayer({
   const clipWidthPercent = Math.max(0, clipEndPercent - clipStartPercent);
 
   return (
-    <section data-feature-hint="timeline-playback" className="overflow-hidden rounded-[10px] border border-border bg-card">
+    <section data-feature-hint="timeline-playback" className="overflow-hidden rounded-[10px] bg-card">
       <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
         <div>
-          <div className="text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">Revision playback</div>
-          <div className="mt-0.5 text-[13px] font-medium text-foreground">{songTitle}</div>
+          <div className="text-[15px] font-semibold text-muted-foreground">Revision playback</div>
+          <div className="mt-0.5 text-[16px] font-medium text-foreground">{songTitle}</div>
         </div>
-        <span className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+        <span className="font-mono text-[14px] text-muted-foreground">
           {isPlayerReady ? playerState === YOUTUBE_PLAYER_PLAYING ? "Playing" : "Ready" : "Loading"}
         </span>
       </div>
@@ -183,7 +183,7 @@ export function RevisionVideoPlayer({
             type="button"
             onClick={playCurrentClip}
             disabled={!isPlayerReady}
-            className="rounded-lg bg-primary px-3 py-2 text-[12px] font-semibold text-primary-foreground disabled:opacity-50"
+            className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-4.5 text-[17px] font-bold text-primary-foreground transition-[transform,opacity] active:scale-[0.97] disabled:opacity-50"
           >
             ▶ Play current clip
           </button>
@@ -191,7 +191,7 @@ export function RevisionVideoPlayer({
             type="button"
             onClick={pause}
             disabled={!isPlayerReady}
-            className="rounded-lg border border-input px-3 py-2 text-[12px] font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"
+            className="inline-flex min-h-11 items-center justify-center rounded-lg bg-foreground/10 px-4 text-[16px] font-semibold transition-colors hover:bg-foreground/20 disabled:opacity-50"
           >
             Pause
           </button>
@@ -199,7 +199,7 @@ export function RevisionVideoPlayer({
             type="button"
             onClick={playFullPerformance}
             disabled={!isPlayerReady}
-            className="rounded-lg border border-input px-3 py-2 text-[12px] font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"
+            className="inline-flex min-h-11 items-center justify-center rounded-lg bg-foreground/10 px-4 text-[16px] font-semibold transition-colors hover:bg-foreground/20 disabled:opacity-50"
           >
             Play full performance
           </button>
@@ -221,7 +221,7 @@ export function RevisionVideoPlayer({
           <div className="relative flex h-5 items-center">
             <div className="absolute inset-x-0 h-1 rounded-full bg-secondary" aria-hidden="true" />
             <div
-              className="absolute h-2 rounded-full bg-primary/70 shadow-[0_0_0_1px_oklch(0.68_0.17_25_/_0.35)]"
+              className="absolute h-2 rounded-full bg-primary/70"
               style={{ left: `${clipStartPercent}%`, width: `${clipWidthPercent}%` }}
               aria-hidden="true"
             />
@@ -239,7 +239,7 @@ export function RevisionVideoPlayer({
           </div>
         </label>
 
-        <div className="flex flex-wrap justify-between gap-2 font-mono text-[11px] text-muted-foreground">
+        <div className="flex flex-wrap justify-between gap-2 font-mono text-[14px] text-muted-foreground">
           <span>{formatTime(safeCurrentTime)} / {formatTime(duration)}</span>
           <span className="text-primary">Highlighted cut {formatTime(clipStart)} – {formatTime(clipEnd)}</span>
         </div>

@@ -248,7 +248,9 @@
   height: 100%;
 }
 
+/* Clear until YouTube draws: the concert's picture is under it. */
 .player-frame[data-place="page"] {
+  background: transparent;
   visibility: visible;
 }
 

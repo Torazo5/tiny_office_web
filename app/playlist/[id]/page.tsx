@@ -23,7 +23,7 @@ export default async function PlaylistPage({
     return (
       <>
         <Header />
-        <main className="p-4 sm:p-8">
+        <main className="px-4 pt-6 pb-16 md:px-6 xl:px-10">
           <PlaylistSignInGate nextPath={`/playlist/${id}`} />
         </main>
       </>

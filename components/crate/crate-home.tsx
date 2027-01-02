@@ -13,7 +13,7 @@ import { searchFieldClass } from "@/components/search-form";
 import { Crate, CRATE_PLACE_COOKIE, formatCratePlace, GENRES, unpackRecord, type CrateRecord, type CrateRow, type CrateSlice } from "@/lib/crate";
 import { buildSearchIndex, searchCrate } from "@/lib/crate-search";
 import { DEFAULT_PLAYBACK_SETTINGS, type PlaybackSettings } from "@/lib/playback-settings";
-import { departingVideoId, departRecord, flyRecord, landRecord, prefersStillness, UNDER_PLAYER } from "@/lib/record-flight";
+import { departingVideoId, departRecord, flyRecord, landRecord, MELTS_AT, prefersStillness, UNDER_PLAYER } from "@/lib/record-flight";
 import { concertPlayback, warmUpPlayer } from "@/lib/site-playback";
 import "./crate.css";
 
@@ -90,6 +90,7 @@ export function CrateHome({ slice, initialIndex, initialSpread, initialQuery, in
   const crate = useWholeCrate(slice);
   const stageRef = useRef<CrateHandle>(null);
   const gridRef = useRef<GridHandle>(null);
+  const homeRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const genresRef = useRef<HTMLElement>(null);
 
@@ -307,7 +308,18 @@ export function CrateHome({ slice, initialIndex, initialSpread, initialQuery, in
   useLayoutEffect(() => {
     const box = stageRef.current?.pictureBox();
     const videoId = departingVideoId();
-    if (box && videoId) landRecord(videoId, box);
+    if (!box || !videoId || wantsGridNow.current) return;
+    const flight = landRecord(videoId, box, { focus: crate.recordAt(startIndex)?.focus, isMelting: true, zIndex: UNDER_PLAYER });
+    if (!flight) return;
+    // Its place in the crate is empty until it is nearly there.
+    const home = homeRef.current;
+    home?.setAttribute("data-record-away", "");
+    const timer = window.setTimeout(() => home?.removeAttribute("data-record-away"), Number(flight.effect?.getComputedTiming().duration ?? 0) * MELTS_AT);
+    return () => {
+      window.clearTimeout(timer);
+      home?.removeAttribute("data-record-away");
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only on arriving
   }, []);
 
   useEffect(() => {
@@ -409,7 +421,7 @@ export function CrateHome({ slice, initialIndex, initialSpread, initialQuery, in
   }, [front]);
 
   return (
-    <div className="crate-home" data-view={wantsGrid ? "grid" : "crate"} data-searching={isSearching}>
+    <div ref={homeRef} className="crate-home" data-view={wantsGrid ? "grid" : "crate"} data-searching={isSearching}>
       <h1 className="sr-only">Tiny Desk concerts, song by song</h1>
       <header className="crate-header">
         {logo}

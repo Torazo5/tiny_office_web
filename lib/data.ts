@@ -6,11 +6,9 @@ import { getCurrentUser } from "@/lib/auth";
 import { formatProfileLabel, getIdenticonUrl, getProfilesByUserId, type PublicProfile } from "@/lib/profile-data";
 import { createPublicClient } from "@/lib/supabase/public";
 import { loadAllSupabasePages } from "@/lib/supabase-pagination";
-import { CATALOG_BATCH_SIZE, sliceCatalogPage, sortForBrowse, toCatalogCard, type CatalogPage } from "@/lib/browse-catalog";
 import { createClient } from "@/lib/supabase/server";
 import { getConcertSlugMap } from "@/lib/seo-routes";
 import type {
-  CatalogCard,
   Performance,
   Playlist,
   PlaylistSongOption,
@@ -244,23 +242,6 @@ const getEngagement = cache(unstable_cache(loadEngagement, ["public-engagement-v
   tags: [PUBLIC_ENGAGEMENT_CACHE_TAG],
   revalidate: PUBLIC_CATALOG_REVALIDATE_SECONDS,
 }));
-
-// Home and Load more only need this much smaller list, already in order.
-const getBrowseCards = cache(unstable_cache(async (): Promise<CatalogCard[]> => {
-  const [catalog, engagement] = await Promise.all([loadCatalog(), loadEngagement()]);
-  return sortForBrowse(catalog.map((performance) => withEngagement(performance, engagement))).map(toCatalogCard);
-}, ["public-browse-cards-v1"], {
-  tags: [PUBLIC_CATALOG_CACHE_TAG, PUBLIC_ENGAGEMENT_CACHE_TAG],
-  revalidate: PUBLIC_CATALOG_REVALIDATE_SECONDS,
-}));
-
-/** The home page and Load more read a quality-first slice of the cached cards. */
-export async function getBrowsePerformancePage(
-  offset = 0,
-  limit = CATALOG_BATCH_SIZE,
-): Promise<CatalogPage> {
-  return sliceCatalogPage(await getBrowseCards(), offset, limit);
-}
 
 const loadPerformances = cache(async () => {
   const [catalog, engagement] = await Promise.all([getCatalog(), getEngagement()]);

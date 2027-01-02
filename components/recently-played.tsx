@@ -114,14 +114,14 @@ export function RecentlyPlayedPanel({
   onClose: () => void;
 }) {
   return (
-    <section className="mb-5 overflow-hidden rounded-xl border border-border bg-card" aria-label="Recently played">
+    <section className="mb-5 overflow-hidden rounded-xl bg-card" aria-label="Recently played">
       <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
         <div>
           <div className="flex items-center gap-2">
             <History aria-hidden className="size-4 text-primary" strokeWidth={2.2} />
-            <h2 className="text-sm font-semibold text-foreground">Recently played</h2>
+            <h2 className="text-[25px] leading-tight font-extrabold">Recently played</h2>
           </div>
-          <p className="mt-1 text-[12px] text-muted-foreground">
+          <p className="mt-1 text-[15px] text-muted-foreground">
             The last songs you started from Random pick.
           </p>
         </div>
@@ -137,26 +137,26 @@ export function RecentlyPlayedPanel({
 
       {tracks.length === 0 ? (
         <div className="px-5 py-8 text-center">
-          <p className="text-sm font-medium text-foreground">Nothing here yet</p>
-          <p className="mt-1 text-[12px] text-muted-foreground">
+          <p className="text-[17px] font-medium text-foreground">Nothing here yet</p>
+          <p className="mt-1 text-[15px] text-muted-foreground">
             Start a song and it will show up here for an easy replay.
           </p>
         </div>
       ) : (
         <>
-          <div className="divide-y divide-border">
+          <div>
             {tracks.map((track) => (
               <div key={recentlyPlayedKey(track)} className="flex items-center gap-3 px-5 py-3">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-semibold text-foreground">{track.title}</p>
-                  <p className="mt-0.5 truncate text-[11.5px] text-muted-foreground">
+                  <p className="truncate text-[19px] font-semibold">{track.title}</p>
+                  <p className="mt-0.5 truncate text-[14px] text-muted-foreground">
                     {track.artist} · {track.performanceLabel}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => onPlay(track)}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-input px-2.5 py-1.5 text-[11.5px] font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="inline-flex min-h-11 items-center justify-center rounded-lg bg-foreground/10 px-4 text-[16px] font-semibold transition-colors hover:bg-foreground/20 shrink-0 gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   <Play aria-hidden className="size-3" fill="currentColor" />
                   Play again
@@ -168,7 +168,7 @@ export function RecentlyPlayedPanel({
             <button
               type="button"
               onClick={onClear}
-              className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+              className="inline-flex min-h-11 items-center gap-1.5 text-[16px] font-semibold text-muted-foreground transition-colors hover:text-foreground"
             >
               <Trash2 aria-hidden className="size-3.5" />
               Clear history
