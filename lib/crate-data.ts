@@ -1,5 +1,6 @@
 import "server-only";
 
+import { createHash } from "node:crypto";
 import { unstable_cache } from "next/cache";
 import genres from "@/data/genres.json";
 import { sortForBrowse } from "@/lib/browse-catalog";
@@ -8,6 +9,8 @@ import { getPerformances, PUBLIC_CATALOG_CACHE_TAG, PUBLIC_ENGAGEMENT_CACHE_TAG 
 
 type GenreEntry = { artist: string; genre: string; unsure?: boolean; focus?: number };
 const GENRE_BY_VIDEO = genres as Record<string, GenreEntry | undefined>;
+/** In the cache key, so an edit to the genres shows at once and not when the old rows expire. */
+const GENRES_VERSION = createHash("sha256").update(JSON.stringify(genres)).digest("hex").slice(0, 12);
 
 /** Every concert in crate order, packed for the network. */
 export const getCrateRows = unstable_cache(async (): Promise<CrateRow[]> => {
@@ -25,7 +28,7 @@ export const getCrateRows = unstable_cache(async (): Promise<CrateRow[]> => {
       songs: performance.songs,
     });
   });
-}, ["crate-rows-v1"], { tags: [PUBLIC_CATALOG_CACHE_TAG, PUBLIC_ENGAGEMENT_CACHE_TAG], revalidate: 300 });
+}, ["crate-rows-v1", GENRES_VERSION], { tags: [PUBLIC_CATALOG_CACHE_TAG, PUBLIC_ENGAGEMENT_CACHE_TAG], revalidate: 300 });
 
 export async function getCrate() {
   return Crate.from((await getCrateRows()).map(unpackRecord));
