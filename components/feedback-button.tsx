@@ -71,7 +71,7 @@ export function FeedbackButton() {
       <button
         type="button"
         onClick={openFeedback}
-        className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 z-40 flex size-12 items-center justify-center rounded-full border border-primary/30 bg-card/95 p-0 text-left shadow-[0_12px_30px_rgba(0,0,0,0.35)] backdrop-blur-md transition-all hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-[0_16px_35px_rgba(0,0,0,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:bottom-6 sm:right-6 sm:size-auto sm:w-[min(18rem,calc(100vw-2rem))] sm:items-center sm:justify-start sm:gap-3 sm:rounded-2xl sm:p-3.5"
+        className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom)+var(--player-bar-height,0px))] right-4 z-40 flex size-12 items-center justify-center rounded-full border border-primary/30 bg-card/95 p-0 text-left shadow-[0_12px_30px_rgba(0,0,0,0.35)] backdrop-blur-md transition-all hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-[0_16px_35px_rgba(0,0,0,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:bottom-[calc(1.5rem+var(--player-bar-height,0px))] sm:right-6 sm:size-auto sm:w-[min(18rem,calc(100vw-2rem))] sm:items-center sm:justify-start sm:gap-3 sm:rounded-2xl sm:p-3.5"
         aria-label="Open feedback form"
         aria-haspopup="dialog"
       >
@@ -88,7 +88,7 @@ export function FeedbackButton() {
 
       {isOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm"
+          className="fixed inset-x-0 top-0 bottom-[var(--player-bar-height,0px)] z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm"
           role="presentation"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) closeFeedback();
@@ -98,7 +98,7 @@ export function FeedbackButton() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="feedback-dialog-title"
-            className="w-full max-w-lg rounded-2xl border border-border bg-card p-5 shadow-2xl sm:p-6"
+            className="max-h-full w-full max-w-lg overflow-y-auto rounded-2xl border border-border bg-card p-5 shadow-2xl sm:p-6"
           >
             <div className="flex items-start justify-between gap-4">
               <div>

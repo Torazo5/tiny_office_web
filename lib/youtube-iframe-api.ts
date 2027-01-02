@@ -13,11 +13,7 @@ export type YouTubePlayer = {
   setVolume: (volume: number) => void;
 };
 
-export type YouTubePlayerEvent = {
-  target: unknown;
-  /** Set when a playing video is adopted: getVolume() reads 0 just after a load. */
-  volume?: number;
-};
+export type YouTubePlayerEvent = { target: unknown };
 export type YouTubeStateChangeEvent = { data: number; target: unknown };
 
 export type YouTubePlayerEvents = {
@@ -154,61 +150,18 @@ export function createYouTubePlayer(
 }
 
 /**
- * One concert-page player that survives navigation between concerts, so
- * autoplay swaps the video inside the same iframe instead of remounting it.
- * The iframe lives in <body> and is positioned over the current page's slot:
- * re-parenting an iframe reloads it, and a fresh iframe usually can't start
- * audio in a hidden tab.
+ * Creates a player in its own box in <body>. The player bar and the concert page
+ * only move that box around with CSS: re-parenting an iframe reloads the video.
+ * The box starts hidden until one of them has placed it.
  */
-type PersistentPlayer = {
-  frame: HTMLDivElement;
-  player: YouTubePlayer | null;
-  videoId: string;
-  handOffVolume: number | null;
-  events: YouTubePlayerEvents | null;
-  releaseTimer: number | null;
-};
-
-let persistentPlayer: PersistentPlayer | null = null;
-
-const YOUTUBE_PLAYER_PLAYING = 1;
-const HAND_OFF_LIMIT_MS = 120_000;
-
-export function claimPersistentYouTubePlayer(
-  api: YouTubeApi,
-  videoId: string,
-  startSeconds: number,
-  events: YouTubePlayerEvents,
-) {
-  const start = Math.max(0, Math.floor(startSeconds));
-  const existing = persistentPlayer;
-  if (existing) {
-    if (existing.releaseTimer !== null) window.clearInterval(existing.releaseTimer);
-    existing.releaseTimer = null;
-    existing.events = events;
-    if (existing.player) {
-      const volume = existing.handOffVolume ?? existing.player.getVolume();
-      existing.handOffVolume = null;
-      if (existing.videoId !== videoId) existing.player.loadVideoById(videoId, start);
-      existing.videoId = videoId;
-      events.onReady({ target: existing.player, volume });
-      // Already playing when adopted: that event fired before this page listened.
-      const state = existing.player.getPlayerState();
-      if (state === YOUTUBE_PLAYER_PLAYING) events.onStateChange({ data: state, target: existing.player });
-    }
-    existing.videoId = videoId;
-    return existing.frame;
-  }
-
+export function mountYouTubeFrame(api: YouTubeApi, videoId: string, startSeconds: number, events: YouTubePlayerEvents) {
   const frame = document.createElement("div");
-  // Above the page slot: a newly navigated page lands after this frame in <body> and would cover it at 0.
-  frame.style.cssText = "position:absolute;z-index:1;overflow:hidden;border-radius:9px;visibility:hidden;";
+  frame.className = "player-frame";
   const host = document.createElement("div");
   frame.append(host);
   document.body.append(frame);
-  const created: PersistentPlayer = { frame, player: null, videoId, handOffVolume: null, events, releaseTimer: null };
-  persistentPlayer = created;
 
+  let player: YouTubePlayer | null = null;
   new api.Player(host, {
     videoId,
     width: "100%",
@@ -218,52 +171,23 @@ export function claimPersistentYouTubePlayer(
       rel: 0,
       modestbranding: 1,
       origin: window.location.origin,
-      start,
+      start: Math.max(0, Math.floor(startSeconds)),
     },
     events: {
       onReady: (event) => {
-        if (isYouTubePlayer(event.target)) created.player = event.target;
-        created.events?.onReady(event);
+        if (!isYouTubePlayer(event.target)) return;
+        player = event.target;
+        events.onReady(event);
       },
-      onStateChange: (event) => created.events?.onStateChange(event),
+      onStateChange: events.onStateChange,
     },
   });
-  return frame;
-}
 
-/**
- * Starts the next concert right away, before its page has loaded. Browsers
- * starve silent background tabs, so waiting for the navigation first can leave
- * 30s or more of silence. The next page then adopts the playing video.
- */
-export function advancePersistentYouTubePlayer(videoId: string, startSeconds: number, volume: number) {
-  const current = persistentPlayer;
-  if (!current?.player) return;
-  current.events = null;
-  current.videoId = videoId;
-  current.handOffVolume = volume;
-  current.player.loadVideoById(videoId, Math.max(0, Math.floor(startSeconds)));
-}
-
-/** Hides the player; keeps it playing briefly when the next concert page will adopt it. */
-export function releasePersistentYouTubePlayer(handOff: boolean) {
-  const current = persistentPlayer;
-  if (!current) return;
-  current.events = null;
-  current.frame.style.visibility = "hidden";
-  const destroy = () => {
-    if (current.releaseTimer !== null) window.clearInterval(current.releaseTimer);
-    if (persistentPlayer !== current) return;
-    persistentPlayer = null;
-    current.player?.destroy();
-    current.frame.remove();
+  return {
+    frame,
+    destroy: () => {
+      player?.destroy();
+      frame.remove();
+    },
   };
-  if (!handOff) return destroy();
-
-  // Wait for the next concert page, but stop if the viewer goes elsewhere or it never lands.
-  const expectedPath = `/video/${encodeURIComponent(current.videoId)}`;
-  const deadline = Date.now() + HAND_OFF_LIMIT_MS;
-  current.releaseTimer = window.setInterval(() => {
-    if (window.location.pathname !== expectedPath || Date.now() >= deadline) destroy();
-  }, 1000);
 }

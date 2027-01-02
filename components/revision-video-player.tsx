@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { VolumeMeter } from "@/components/volume-meter";
 import { formatTime } from "@/lib/format";
+import { claimPlayback, releasePlayback } from "@/lib/active-player";
 import {
   createYouTubePlayer,
   isYouTubePlayer,
@@ -67,6 +68,7 @@ export function RevisionVideoPlayer({
           },
           onStateChange: (event) => {
             if (cancelled || !isYouTubePlayer(event.target)) return;
+            if (event.data === YOUTUBE_PLAYER_PLAYING) claimPlayback(playerRef, () => getPlayer()?.pauseVideo());
             setPlayerState(event.data);
           },
         }, initialClipStartRef.current);
@@ -82,6 +84,7 @@ export function RevisionVideoPlayer({
       const player = playerRef.current;
       if (isYouTubePlayer(player)) player.destroy();
       playerRef.current = null;
+      releasePlayback(playerRef);
     };
     // The iframe is mounted once; song changes seek the same player below.
   }, []);

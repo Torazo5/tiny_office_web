@@ -3,6 +3,14 @@
 Use this file for major errors and their outcomes. Do not include secrets,
 tokens, personal data, or full environment-variable values.
 
+### 2027-01-02 — YouTube player froze after an autoplay hand-off (seen once)
+
+- **Symptom and impact:** While testing the player bar, the next concert stayed black and silent after autoplay, and pressing play did nothing.
+- **Root cause / evidence:** Unresolved. YouTube's iframe stopped sending any messages. That player had been switched between phone and desktop emulation while alive. The same video and steps worked on a bare page, and five later hand-offs in the app worked.
+- **Systems and files:** YouTube IFrame player, `lib/concert-playback.ts`.
+- **Resolution / next action:** A second press on play replaces a player that has not reacted for 3 seconds. Watch for it on real devices.
+- **Verification:** Unit test for the replacement in `scripts/concert-playback.test.mjs`; not reproduced with a real freeze. `npm run build`, `npm test` and `npm run lint` passed.
+
 ### 2027-01-01 — Refresh and Back lost the listener's place
 
 - **Symptom and impact:** After Load more, a refresh or Back returned to 12 concerts. Concerts, Random pick queues and typed text were also lost, and refreshing an autoplay link started the sound by itself.

@@ -18,6 +18,7 @@ import {
   specialFadeOutGain,
   type FadeWindow,
 } from "@/lib/playback-fade";
+import { claimPlayback, releasePlayback } from "@/lib/active-player";
 import {
   createYouTubePlayer,
   isYouTubePlayer,
@@ -100,6 +101,7 @@ export function PlaylistPlayer({
   const fadeOutAndStopRef = useRef<(end: number, fadeWindow?: FadeWindow | null, fallbackFadeSeconds?: number) => void>(() => undefined);
   const beginGapBeforeNextRef = useRef<() => void>(() => undefined);
   const transitionWithinVideoRef = useRef<(nextSongStart: number, fadeWindow?: FadeWindow | null, fallbackFadeSeconds?: number) => void>(() => undefined);
+  const stopForOtherPlayerRef = useRef<() => void>(() => undefined);
   const onTrackPlayRef = useRef(onTrackPlay);
   const [isPlayerReady, setIsPlayerReady] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -152,6 +154,15 @@ export function PlaylistPlayer({
     if (player) player.setVolume(restoreVolumeRef.current ?? volumeRef.current);
     restoreVolumeRef.current = null;
     isFadingRef.current = false;
+  }
+
+  /** The player bar started: drop any fade or gap too, or it would start this one again. */
+  function stopForOtherPlayer() {
+    cancelFade();
+    clearTransitionTimers();
+    const player = getPlayer();
+    player?.setVolume(volumeRef.current);
+    player?.pauseVideo();
   }
 
   function upcomingTrackExists() {
@@ -498,6 +509,7 @@ export function PlaylistPlayer({
     fadeOutAndStopRef.current = fadeOutAndStop;
     beginGapBeforeNextRef.current = beginGapBeforeNext;
     transitionWithinVideoRef.current = transitionWithinVideo;
+    stopForOtherPlayerRef.current = stopForOtherPlayer;
   });
 
   useEffect(() => {
@@ -599,6 +611,7 @@ export function PlaylistPlayer({
             }
             setPlayerState(event.data);
             if (event.data === PLAYER_PLAYING) {
+              claimPlayback(playerRef, () => stopForOtherPlayerRef.current());
               const track = tracksRef.current[currentIndexRef.current];
               if (track) onTrackPlayRef.current?.(track);
             }
@@ -625,6 +638,7 @@ export function PlaylistPlayer({
       const player = playerRef.current;
       if (isYouTubePlayer(player)) player.destroy();
       playerRef.current = null;
+      releasePlayback(playerRef);
     };
     // The player is intentionally mounted once. Track changes are handled by refs
     // so adding/removing items does not reset the current YouTube iframe.

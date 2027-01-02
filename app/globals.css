@@ -115,6 +115,11 @@
   }
   html {
     @apply font-sans;
+    /* Keeps what you tab to clear of the player bar. */
+    scroll-padding-bottom: var(--player-bar-height, 0px);
+  }
+  body {
+    padding-bottom: var(--player-bar-height, 0px);
   }
 }
 
@@ -129,4 +134,88 @@
 
 .revision-scrubber::-moz-range-track {
   background: transparent;
+}
+
+/*
+ * Player bar. The YouTube iframe is a separate box laid over the gap the bar
+ * leaves for it, because moving an iframe inside the page reloads the video.
+ * YouTube requires at least 200x200px and nothing on top of the player, so do
+ * not shrink these sizes or place anything above z-index 81.
+ */
+:root {
+  --bar-pad: 12px;
+  --bar-video-width: 356px;
+  --bar-video-height: 200px;
+  --bar-timeline-height: 60px;
+  --bar-video-bottom: calc(var(--bar-pad) + env(safe-area-inset-bottom));
+}
+
+@media (max-width: 767px) {
+  :root {
+    --bar-video-width: clamp(200px, 100vw - 164px, 356px);
+    --bar-video-bottom: calc(2 * var(--bar-pad) + var(--bar-timeline-height) + env(safe-area-inset-bottom));
+  }
+}
+
+.player-frame {
+  position: absolute;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: 9px;
+  background: black;
+  visibility: hidden;
+}
+
+.player-frame > * {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.player-frame[data-place="page"] {
+  visibility: visible;
+}
+
+.player-frame[data-place="bar"] {
+  position: fixed;
+  z-index: 81;
+  bottom: var(--bar-video-bottom);
+  left: var(--bar-pad);
+  width: var(--bar-video-width);
+  height: var(--bar-video-height);
+  visibility: visible;
+}
+
+.player-bar {
+  position: fixed;
+  z-index: 80;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  gap: var(--bar-pad);
+  padding: var(--bar-pad) var(--bar-pad) calc(var(--bar-pad) + env(safe-area-inset-bottom));
+}
+
+.player-bar[data-video="bar"] {
+  grid-template: "video info controls" 1fr "video timeline timeline" var(--bar-timeline-height) / var(--bar-video-width) minmax(0, 1fr) auto;
+  column-gap: 24px;
+}
+
+.player-bar[data-video="page"] {
+  grid-template: "info timeline controls" var(--bar-timeline-height) / minmax(0, 15rem) minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 24px;
+}
+
+@media (max-width: 767px) {
+  .player-bar[data-video="bar"] {
+    grid-template: "video info" 1fr "video controls" auto "timeline timeline" var(--bar-timeline-height) / var(--bar-video-width) minmax(0, 1fr);
+    column-gap: var(--bar-pad);
+  }
+
+  .player-bar[data-video="page"] {
+    grid-template: "info controls" auto "timeline timeline" var(--bar-timeline-height) / minmax(0, 1fr) auto;
+    column-gap: var(--bar-pad);
+  }
 }

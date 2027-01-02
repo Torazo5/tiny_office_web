@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import Form from "next/form";
 import { selectListeningPreset, type ReviewActionState } from "@/app/review/actions";
 import type { ListeningPreset, PerformanceCutKey } from "@/lib/types";
 
@@ -33,9 +34,9 @@ export function PresetPicker({
         {!isSignedIn && <span className="text-[11px] text-muted-foreground">Preview only</span>}
       </div>
 
-      <form
+      <Form
+        // next/form previews without a page load, which would stop the music.
         action={isSignedIn ? action : `/video/${videoId}`}
-        method={isSignedIn ? undefined : "get"}
         className="flex flex-wrap items-center gap-2"
       >
         <input type="hidden" name="performance_video_id" value={videoId} />
@@ -59,7 +60,7 @@ export function PresetPicker({
         >
           {isSignedIn ? (pending ? "Saving…" : "Use this preset") : "Preview"}
         </button>
-      </form>
+      </Form>
       {state?.error && <p className="mt-2 text-[12px] text-primary">{state.error}</p>}
       {state?.success && <p className="mt-2 text-[12px] text-success">{state.success}</p>}
     </div>

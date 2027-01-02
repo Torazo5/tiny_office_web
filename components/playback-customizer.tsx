@@ -89,12 +89,12 @@ export function PlaybackCustomizer({
       {message && <p className="mt-2 text-[11.5px] text-success">{message}</p>}
 
       {open && (
-        <div className="fixed inset-0 z-50 flex items-end bg-black/70 p-3 sm:items-center sm:justify-center" role="presentation">
+        <div className="fixed inset-x-0 top-0 bottom-[var(--player-bar-height,0px)] z-50 flex items-end bg-black/70 p-3 sm:items-center sm:justify-center" role="presentation">
           <section
             role="dialog"
             aria-modal="true"
             aria-labelledby="playback-customizer-title"
-            className="max-h-[calc(100vh-1.5rem)] w-full max-w-lg overflow-y-auto rounded-xl border border-border bg-card p-4 shadow-2xl sm:p-5"
+            className="max-h-full w-full max-w-lg overflow-y-auto rounded-xl border border-border bg-card p-4 shadow-2xl sm:p-5"
           >
             {confirmDefault ? (
               <div>
