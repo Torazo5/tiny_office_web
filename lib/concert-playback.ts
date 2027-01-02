@@ -22,7 +22,8 @@ const COUNTDOWN_SECONDS = 5;
 /** A player that has not reacted to a press on play for this long is frozen. */
 const FROZEN_MS = 3000;
 
-export type PlayableConcert = { videoId: string; artist: string; duration: number; songs: Song[] };
+export type PlayableSong = Pick<Song, "index" | "title" | "clipStart" | "clipEnd" | "overlapDetected" | "fadeOutStart" | "fadeOutEnd">;
+export type PlayableConcert = { videoId: string; artist: string; duration: number; songs: PlayableSong[] };
 export type PlaybackPreferences = { onlySongs: boolean; autoplay: boolean; settings: PlaybackSettings };
 
 export type PlaybackState = PlaybackPreferences & {
@@ -41,6 +42,10 @@ export type PlaybackState = PlaybackPreferences & {
   frame: HTMLElement | null;
   /** Where the concert's own page wants the video, while that page is open. */
   slot: HTMLElement | null;
+  /** True while a dialog or guide is open. Nothing may cover the video, so it leaves the page for the bar. */
+  isPageCovered: boolean;
+  /** False until the player saved before a refresh, if any, has been looked up. */
+  isHydrated: boolean;
 };
 
 export const INITIAL_PLAYBACK_STATE: PlaybackState = {
@@ -54,6 +59,8 @@ export const INITIAL_PLAYBACK_STATE: PlaybackState = {
   nextConcert: null,
   frame: null,
   slot: null,
+  isPageCovered: false,
+  isHydrated: false,
   onlySongs: false,
   autoplay: true,
   settings: DEFAULT_PLAYBACK_SETTINGS,
@@ -69,7 +76,7 @@ export type PlaybackDependencies = {
   storage: () => Pick<Storage, "getItem" | "setItem" | "removeItem"> | null;
 };
 
-const STORAGE_KEY = "tiny-office:player-bar";
+export const PLAYER_BAR_STORAGE_KEY = "tiny-office:player-bar";
 
 export type SavedPlayback = PlaybackPreferences & { concert: PlayableConcert; time: number };
 
@@ -121,7 +128,7 @@ export class ConcertPlayback {
   private savedAt = 0;
   private playedSongKeys = new Set<string>();
   private nextRequest: { videoId: string; promise: Promise<PlayableConcert | null> } | null = null;
-  private isHydrated = false;
+  private covers = 0;
   private deps: PlaybackDependencies;
 
   constructor(deps: PlaybackDependencies) {
@@ -150,26 +157,25 @@ export class ConcertPlayback {
 
   /** After a full page load, brings the bar back paused where it was. Safe to call repeatedly. */
   hydrate() {
-    if (this.isHydrated) return;
-    this.isHydrated = true;
+    if (this.state.isHydrated) return;
     let saved: SavedPlayback | null = null;
     try {
-      saved = parseSavedPlayback(this.deps.storage()?.getItem(STORAGE_KEY) ?? null);
+      saved = parseSavedPlayback(this.deps.storage()?.getItem(PLAYER_BAR_STORAGE_KEY) ?? null);
     } catch {
       // Storage can be blocked; resuming is only a convenience.
     }
-    if (!saved) return;
+    if (!saved) return this.set({ isHydrated: true });
     const { concert, time, ...preferences } = saved;
     this.load(concert, time, preferences, false);
-    this.set({ isStarted: true });
+    this.set({ isStarted: true, isHydrated: true });
   }
 
   save() {
     const { concert, isStarted, time, onlySongs, autoplay, settings } = this.state;
     this.savedAt = Date.now();
     try {
-      if (!isStarted || !concert) this.deps.storage()?.removeItem(STORAGE_KEY);
-      else this.deps.storage()?.setItem(STORAGE_KEY, JSON.stringify({ concert, time, onlySongs, autoplay, settings }));
+      if (!isStarted || !concert) this.deps.storage()?.removeItem(PLAYER_BAR_STORAGE_KEY);
+      else this.deps.storage()?.setItem(PLAYER_BAR_STORAGE_KEY, JSON.stringify({ concert, time, onlySongs, autoplay, settings }));
     } catch {
       // Storage can be blocked or full.
     }
@@ -491,19 +497,32 @@ export class ConcertPlayback {
     };
   }
 
-  /** Lays the video over a place on the page, or hands it to the player bar. */
-  placeFrame(onPage: DOMRect | null) {
+  /** Call while something is open over the page. Returns the function that undoes it. */
+  coverPage() {
+    this.covers += 1;
+    this.set({ isPageCovered: true });
+    let isDone = false;
+    return () => {
+      if (isDone) return;
+      isDone = true;
+      this.covers -= 1;
+      this.set({ isPageCovered: this.covers > 0 });
+    };
+  }
+
+  /** Lays the video over a place on the page, hands it to the player bar, or puts a silent one away. */
+  placeFrame(place: DOMRect | "bar" | "away") {
     const { frame } = this.state;
     if (!frame) return;
-    frame.dataset.place = onPage ? "page" : "bar";
-    Object.assign(frame.style, onPage
-      ? {
-          left: `${onPage.left + window.scrollX}px`,
-          top: `${onPage.top + window.scrollY}px`,
-          width: `${onPage.width}px`,
-          height: `${onPage.height}px`,
-        }
-      : { left: "", top: "", width: "", height: "" });
+    frame.dataset.place = typeof place === "string" ? place : "page";
+    Object.assign(frame.style, typeof place === "string"
+      ? { left: "", top: "", width: "", height: "" }
+      : {
+          left: `${place.left + window.scrollX}px`,
+          top: `${place.top + window.scrollY}px`,
+          width: `${place.width}px`,
+          height: `${place.height}px`,
+        });
   }
 
   private unmount() {
@@ -526,8 +545,8 @@ export class ConcertPlayback {
     this.unmount();
     this.nextRequest = null;
     releasePlayback(this);
-    const { slot, volume } = this.state;
-    this.set({ ...INITIAL_PLAYBACK_STATE, slot, volume });
+    const { slot, volume, isPageCovered } = this.state;
+    this.set({ ...INITIAL_PLAYBACK_STATE, slot, volume, isPageCovered, isHydrated: true });
     this.save();
   }
 

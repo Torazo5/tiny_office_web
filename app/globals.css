@@ -3,21 +3,23 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* A phone held sideways. */
+@custom-variant short (@media (orientation: landscape) and (max-height: 500px));
 
 /*
- * Design tokens sourced from the design handoff:
- *   Tiny Office UI Mockups/design_handoff_ui_mockups/README.md
- * This is a single-theme (dark) product — there is no light-mode variant
- * in the source design, so :root and .dark are intentionally identical.
- * Don't add a theme toggle without a design for the light variant first.
+ * "Night shelf": a dark, warm room where the records bring the color. One dark
+ * theme on purpose, so :root and .dark are the same.
  */
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-mono);
+  --font-sans: var(--font-bricolage), "Avenir Next", system-ui, sans-serif;
+  /* Times and counts use the same letters, with figures of equal width. */
+  --font-mono: var(--font-bricolage), "Avenir Next", system-ui, sans-serif;
   --font-heading: var(--font-sans);
+  --color-cream: var(--cream);
+  --color-ink: var(--ink);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -61,43 +63,48 @@
 
 :root,
 .dark {
-  --background: oklch(0.155 0.004 60);
-  --foreground: oklch(0.94 0.004 60);
-  --card: oklch(0.19 0.004 60);
-  --card-foreground: oklch(0.94 0.004 60);
-  --popover: oklch(0.19 0.004 60);
-  --popover-foreground: oklch(0.94 0.004 60);
-  /* accent coral — the one solid-fill color in the system, used sparingly
-     (primary CTA, "needs review" signal, links) per the design handoff */
-  --primary: oklch(0.68 0.17 25);
-  --primary-foreground: oklch(0.1 0.004 60);
-  --secondary: oklch(0.21 0.004 60);
-  --secondary-foreground: oklch(0.9 0.004 60);
-  --muted: oklch(0.21 0.004 60);
-  --muted-foreground: oklch(0.58 0.006 60);
-  --accent: oklch(0.21 0.004 60);
-  --accent-foreground: oklch(0.94 0.004 60);
-  --destructive: oklch(0.62 0.18 25);
-  --border: oklch(0.26 0.006 60);
-  --input: oklch(0.28 0.006 60);
-  --ring: oklch(0.68 0.17 25 / 0.5);
-  /* verified/confirmed signal — muted green, used only for confidence dots */
-  --success: oklch(0.62 0.1 145);
-  --success-foreground: oklch(0.1 0.004 60);
-  --chart-1: oklch(0.68 0.17 25);
-  --chart-2: oklch(0.62 0.1 145);
-  --chart-3: oklch(0.556 0 0);
-  --chart-4: oklch(0.439 0 0);
-  --chart-5: oklch(0.269 0 0);
+  --background: #1f1410;
+  --foreground: #fbeedb;
+  --card: #2a1c16;
+  --card-foreground: #fbeedb;
+  --popover: #30211a;
+  --popover-foreground: #fbeedb;
+  --primary: #ffb13d;
+  --primary-foreground: #241006;
+  --secondary: #3a2a22;
+  --secondary-foreground: #fbeedb;
+  --muted: #3a2a22;
+  --muted-foreground: #cfbba5;
+  --accent: #3a2a22;
+  --accent-foreground: #fbeedb;
+  --destructive: #ff8d74;
+  --border: #46342a;
+  --input: #64503f;
+  --ring: #fbeedb;
+  --success: #8cc68a;
+  --success-foreground: #10240f;
+  --chart-1: #ffb13d;
+  --chart-2: #8cc68a;
+  --chart-3: #86b9c4;
+  --chart-4: #c8402b;
+  --chart-5: #f3dfb4;
   --radius: 0.6rem;
-  --sidebar: oklch(0.19 0.004 60);
-  --sidebar-foreground: oklch(0.94 0.004 60);
-  --sidebar-primary: oklch(0.68 0.17 25);
-  --sidebar-primary-foreground: oklch(0.1 0.004 60);
-  --sidebar-accent: oklch(0.21 0.004 60);
-  --sidebar-accent-foreground: oklch(0.94 0.004 60);
-  --sidebar-border: oklch(0.26 0.006 60);
-  --sidebar-ring: oklch(0.68 0.17 25 / 0.5);
+  --sidebar: #2a1c16;
+  --sidebar-foreground: #fbeedb;
+  --sidebar-primary: #ffb13d;
+  --sidebar-primary-foreground: #241006;
+  --sidebar-accent: #3a2a22;
+  --sidebar-accent-foreground: #fbeedb;
+  --sidebar-border: #46342a;
+  --sidebar-ring: #fbeedb;
+  /* The opposite of the room: cream paper with dark ink. */
+  --cream: #fbeedb;
+  --ink: #1f1410;
+  --bar: #120b08;
+  --wood: #b87b42;
+  /* How things arrive: quick off the mark, then settling. */
+  --ease-settle: cubic-bezier(0.22, 0.9, 0.24, 1);
+  --move: 420ms;
 }
 
 @layer base {
@@ -110,17 +117,44 @@
     overflow-x: hidden;
     overflow-x: clip;
   }
-  body {
-    @apply bg-background text-foreground;
-  }
   html {
     @apply font-sans;
+    background: var(--background);
+    color-scheme: dark;
     /* Keeps what you tab to clear of the player bar. */
-    scroll-padding-bottom: var(--player-bar-height, 0px);
+    scroll-padding-bottom: var(--player-bar-height);
   }
   body {
-    padding-bottom: var(--player-bar-height, 0px);
+    @apply bg-background text-foreground;
+    font-weight: 500;
+    padding-right: var(--player-bar-width);
+    padding-bottom: var(--player-bar-height);
   }
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+  .font-mono {
+    font-variant-numeric: tabular-nums;
+  }
+  button:not(:disabled),
+  [role="button"],
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--foreground);
+    outline-offset: 2px;
+  }
+}
+
+/* A plank of the crate's wood. The picture already has the color baked in. */
+.wood {
+  background:
+    linear-gradient(#ffffff3d, #ffffff00 4px),
+    var(--wood) url("/crate/wood.webp") 0 0 / 1000px 120px;
 }
 
 .revision-scrubber {
@@ -141,19 +175,53 @@
  * leaves for it, because moving an iframe inside the page reloads the video.
  * YouTube requires at least 200x200px and nothing on top of the player, so do
  * not shrink these sizes or place anything above z-index 81.
+ *
+ * Every size is fixed here, so the page can make room before any JavaScript
+ * runs: `data-bar` is set on <html> by a small script in the root layout after a
+ * refresh, and by the bar itself from then on.
  */
 :root {
   --bar-pad: 12px;
+  --bar-safe: env(safe-area-inset-bottom, 0px);
   --bar-video-width: 356px;
   --bar-video-height: 200px;
   --bar-timeline-height: 60px;
-  --bar-video-bottom: calc(var(--bar-pad) + env(safe-area-inset-bottom));
+  --bar-video-bottom: calc(var(--bar-pad) + var(--bar-safe));
+  --bar-full: calc(var(--bar-video-height) + 2 * var(--bar-pad) + var(--bar-safe));
+  --bar-slim: calc(var(--bar-timeline-height) + 2 * var(--bar-pad) + var(--bar-safe));
+  --player-bar-height: 0px;
+  --player-bar-width: 0px;
 }
 
 @media (max-width: 767px) {
   :root {
+    --bar-timeline-height: 46px;
     --bar-video-width: clamp(200px, 100vw - 164px, 356px);
-    --bar-video-bottom: calc(2 * var(--bar-pad) + var(--bar-timeline-height) + env(safe-area-inset-bottom));
+    --bar-video-bottom: calc(2 * var(--bar-pad) + var(--bar-timeline-height) + var(--bar-safe));
+    --bar-full: calc(var(--bar-video-height) + var(--bar-timeline-height) + 3 * var(--bar-pad) + var(--bar-safe));
+    --bar-slim: calc(48px + var(--bar-timeline-height) + 2.5 * var(--bar-pad) + var(--bar-safe));
+  }
+}
+
+:root[data-bar="video"] {
+  --player-bar-height: var(--bar-full);
+}
+
+:root[data-bar="slim"] {
+  --player-bar-height: var(--bar-slim);
+}
+
+/* A phone held sideways has no height to spare, so the player stands at the side. */
+@media (orientation: landscape) and (max-height: 500px) {
+  :root {
+    --bar-dock: calc(300px + env(safe-area-inset-right, 0px));
+    --bar-video-width: 280px;
+    --bar-timeline-height: 44px;
+  }
+
+  :root[data-bar="video"] {
+    --player-bar-height: 0px;
+    --player-bar-width: var(--bar-dock);
   }
 }
 
@@ -164,6 +232,14 @@
   border-radius: 9px;
   background: black;
   visibility: hidden;
+}
+
+.player-frame[data-new] {
+  animation: player-appears 380ms step-end;
+}
+
+@keyframes player-appears {
+  from { opacity: 0; }
 }
 
 .player-frame > * {
@@ -186,15 +262,67 @@
   visibility: visible;
 }
 
-.player-bar {
+.player-bar,
+.player-bar-space {
   position: fixed;
   z-index: 80;
   right: 0;
   bottom: 0;
   left: 0;
+  height: var(--bar-full);
+  background: var(--bar);
+}
+
+/* Holds the bar's place after a refresh, until the bar itself is there. */
+.player-bar-space {
+  z-index: 79;
+  display: none;
+}
+
+:root[data-bar="video"] .player-bar-space {
+  display: block;
+}
+
+.player-bar {
   display: grid;
   gap: var(--bar-pad);
-  padding: var(--bar-pad) var(--bar-pad) calc(var(--bar-pad) + env(safe-area-inset-bottom));
+  padding: var(--bar-pad) var(--bar-pad) calc(var(--bar-pad) + var(--bar-safe));
+}
+
+.player-bar[data-video="page"] {
+  height: var(--bar-slim);
+}
+
+/* The shelf. On the home page the crate stands on a deeper one. */
+.player-bar::before {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: 6px;
+  background: linear-gradient(#ffffff3d, #ffffff00 3px), var(--wood) url("/crate/wood.webp") 0 0 / 1000px 120px;
+}
+
+body:has(.crate-home) .player-bar::before {
+  display: none;
+}
+
+.player-bar[data-arrives="true"] {
+  animation: bar-arrives var(--move) var(--ease-settle);
+}
+
+.player-bar[data-leaves="true"] {
+  pointer-events: none;
+  animation: bar-leaves 300ms cubic-bezier(0.5, 0, 0.9, 0.5) forwards;
+}
+
+@keyframes bar-arrives {
+  from { transform: translateY(100%); }
+}
+
+@keyframes bar-leaves {
+  to { transform: translateY(104%); }
 }
 
 .player-bar[data-video="bar"] {
@@ -215,7 +343,83 @@
   }
 
   .player-bar[data-video="page"] {
-    grid-template: "info controls" auto "timeline timeline" var(--bar-timeline-height) / minmax(0, 1fr) auto;
-    column-gap: var(--bar-pad);
+    grid-template: "info controls" 48px "timeline timeline" var(--bar-timeline-height) / minmax(0, 1fr) auto;
+    gap: calc(var(--bar-pad) / 2) var(--bar-pad);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .player-frame[data-place="bar"] {
+    top: 8px;
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    bottom: auto;
+    left: auto;
+  }
+
+  :root[data-bar="video"] .player-bar-space,
+  .player-bar[data-video="bar"] {
+    top: 0;
+    left: auto;
+    width: var(--bar-dock);
+    height: auto;
+  }
+
+  .player-bar[data-video="bar"] {
+    grid-template: "video" var(--bar-video-height) "info" auto "controls" auto "timeline" var(--bar-timeline-height) / minmax(0, 1fr);
+    align-content: start;
+    gap: 6px;
+    padding: 8px calc(10px + env(safe-area-inset-right, 0px)) 6px 10px;
+  }
+
+  .player-bar[data-video="bar"]::before {
+    display: none;
+  }
+
+  @keyframes bar-arrives {
+    from { transform: translateX(100%); }
+  }
+
+  @keyframes bar-leaves {
+    to { transform: translateX(104%); }
+  }
+}
+
+/* A picture on its way somewhere. It passes under the player, never over it. */
+.record-flight {
+  position: fixed;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.record-flight > * {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  transform-origin: 50% 50%;
+  will-change: transform;
+}
+
+.site-menu[data-open="true"] .site-menu-panel {
+  animation: menu-opens 180ms var(--ease-settle);
+}
+
+@keyframes menu-opens {
+  from { opacity: 0; transform: translateY(-8px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
   }
 }

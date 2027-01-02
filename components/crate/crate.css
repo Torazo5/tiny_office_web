@@ -1,0 +1,984 @@
+/*
+ * The home page fits the screen exactly: header, crate on its shelf, and the
+ * player bar below (body keeps its height free). All sizes come from the room
+ * that is left, in CSS only, so the server's HTML already shows the crate right.
+ */
+.crate-home {
+  --shelf: 16px;
+  position: relative;
+  display: grid;
+  height: calc(100dvh - var(--player-bar-height));
+  grid-template:
+    "header header header" auto
+    "genres room panel" minmax(0, 1fr)
+    "shelf shelf shelf" var(--shelf) / 250px minmax(0, 1fr) 460px;
+}
+
+/* Not on .crate-home: while the bar slides in, the crate is still partly below it. */
+body:has(.crate-home) {
+  height: 100dvh;
+  overflow: clip;
+}
+
+.crate-header {
+  position: relative;
+  z-index: 40;
+  display: flex;
+  grid-area: header;
+  align-items: center;
+  gap: 24px;
+  height: 76px;
+  padding: 0 40px;
+}
+
+.crate-search {
+  flex: 0 1 340px;
+  min-width: 0;
+}
+
+.view-switch {
+  display: flex;
+  flex: none;
+  padding: 4px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--foreground) 13%, transparent);
+}
+
+.view-switch button {
+  display: flex;
+  align-items: center;
+  height: 38px;
+  padding: 0 18px;
+  border-radius: 7px;
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 160ms, color 160ms;
+}
+
+.view-switch button svg {
+  display: none;
+}
+
+.view-switch [aria-pressed="true"] {
+  background: var(--cream);
+  color: var(--ink);
+}
+
+.crate-shelf {
+  position: relative;
+  z-index: 0;
+  grid-area: shelf;
+}
+
+/* ---- genres ---- */
+
+.crate-genres {
+  z-index: 20;
+  display: flex;
+  grid-area: genres;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 6px 0 0 40px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.crate-genres button {
+  flex: none;
+  height: 40px;
+  padding-right: 12px;
+  opacity: 0.78;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  transform-origin: 0 50%;
+  transition: opacity 160ms, transform 260ms var(--ease-settle);
+}
+
+.crate-genres button:hover {
+  opacity: 1;
+}
+
+.crate-genres [aria-current="true"] {
+  opacity: 1;
+  font-weight: 800;
+  transform: scale(1.12);
+}
+
+[data-searching="true"] .crate-genres {
+  visibility: hidden;
+}
+
+/* ---- the crate ---- */
+
+.crate-room {
+  position: relative;
+  z-index: 1;
+  grid-area: room;
+  min-width: 0;
+}
+
+.crate-stage {
+  container: stage / size;
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: pointer;
+  transition: opacity 200ms 120ms, transform 420ms var(--ease-settle), visibility 0s;
+  --names: 6;
+  --strip: 34px;
+}
+
+/* Names behind the front record: as many as there is height for. Kept on the
+   stage itself through its parent, because a container cannot query itself. */
+.crate-room {
+  container: room / size;
+}
+
+@container room (min-height: 620px) { .crate-stage { --names: 7; } }
+@container room (min-height: 700px) { .crate-stage { --names: 8; } }
+@container room (max-width: 480px) and (min-height: 480px) { .crate-stage { --names: 7; } }
+@container room (max-width: 480px) and (min-height: 560px) { .crate-stage { --names: 9; } }
+@container room (max-height: 420px) { .crate-stage { --names: 5; } }
+@container room (max-height: 360px) { .crate-stage { --names: 4; } }
+@container room (max-height: 300px) { .crate-stage { --names: 3; } }
+@container room (max-height: 240px) { .crate-stage { --names: 2; } }
+
+.crate-stage:focus-visible {
+  outline: none;
+}
+
+.crate-stage:focus-visible .crate-box {
+  outline: 3px solid var(--foreground);
+  outline-offset: 3px;
+}
+
+[data-view="grid"] .crate-stage {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(12%);
+  transition: opacity 160ms, transform 320ms ease-in, visibility 0s 320ms;
+}
+
+.crate-stack,
+.crate-gap-probe {
+  /* How much of a record stands out above the shelf. */
+  --sunk: 30px;
+  --air: 26px;
+  --sides: 90px;
+  --picture: clamp(84px, min(100cqh - var(--sunk) - var(--strip) - var(--air) - var(--names) * 27px, (100cqw - var(--sides)) / 1.3), 420px);
+  --record: max(var(--picture) * 1.3, min(var(--picture) * 1.78, 300px));
+  --spare: calc(100cqh - var(--sunk) - var(--strip) - var(--picture) - var(--air) + 4px);
+  --gap: clamp(20px, (var(--spare) + (var(--picture) + var(--strip)) * 0.024 * var(--names)) / (var(--names) * (1 - 0.012 * var(--names))), min(42px, var(--strip) - 1px + (var(--picture) + var(--strip)) * 0.024));
+}
+
+.crate-gap-probe {
+  position: absolute;
+  visibility: hidden;
+  width: 1px;
+  height: var(--gap);
+}
+
+.crate-stack {
+  position: absolute;
+  bottom: var(--sunk);
+  left: 50%;
+  width: 0;
+  height: 0;
+  perspective: 1500px;
+  perspective-origin: 0 calc(var(--picture) * -0.9);
+  transform-origin: 0 var(--sunk);
+}
+
+.crate-slot {
+  position: absolute;
+  bottom: 0;
+  left: calc(var(--record) / -2);
+  width: var(--record);
+  height: calc(var(--picture) + var(--strip));
+  transform-origin: 50% 100%;
+  will-change: transform, opacity;
+}
+
+.crate-slot[data-kind="none"] {
+  display: none;
+}
+
+.crate-record {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--paper);
+  color: var(--paper-ink);
+  box-shadow: 0 -2px 8px #0005;
+  transition: transform 220ms var(--ease-settle);
+}
+
+/* A thin light edge, as on card. */
+.crate-record::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: #ffffff66;
+}
+
+@media (hover: hover) {
+  .crate-slot[data-front="false"]:hover .crate-record {
+    transform: translateY(-12px);
+  }
+
+  .crate-slot[data-front="false"]:hover .crate-shade {
+    opacity: 0 !important;
+  }
+
+  [data-dragging] .crate-slot:hover .crate-record {
+    transform: none;
+  }
+}
+
+.crate-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: var(--strip);
+  padding: 0 13px;
+  font-size: 18px;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+}
+
+.crate-name b {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+
+.crate-name small {
+  flex: none;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.crate-picture {
+  position: relative;
+  height: var(--picture);
+  overflow: hidden;
+}
+
+/* Always laid out as 16:9 and moved sideways to keep the faces in view. */
+.record-image {
+  position: absolute;
+  top: 0;
+  left: calc(var(--focus, 50) * 1%);
+  width: auto;
+  max-width: none;
+  height: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  transform: translateX(calc(var(--focus, 50) * -1%));
+}
+
+.crate-picture .record-image {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.crate-picture .record-image[data-ready="true"] {
+  opacity: 1;
+  transition: opacity 140ms;
+}
+
+.crate-shade {
+  position: absolute;
+  inset: 0;
+  background: #1a0c04;
+  pointer-events: none;
+}
+
+/* Divider cards stand a little higher than the records, with a tab. */
+.crate-slot[data-kind="divider"] .crate-record {
+  background: #f6e2b4;
+  color: #24140a;
+}
+
+.crate-slot[data-kind="divider"] .crate-name {
+  justify-content: center;
+  font-size: 20px;
+  letter-spacing: -0.03em;
+}
+
+.crate-slot[data-kind="divider"] b {
+  font-weight: 800;
+}
+
+.crate-slot[data-kind="divider"] :is(small, img) {
+  display: none;
+}
+
+.crate-side {
+  position: absolute;
+  bottom: 0;
+  left: calc(var(--record) / -2 - 28px);
+  z-index: 900;
+  width: 12px;
+  height: calc(40px + var(--picture) * 0.28);
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(90deg, #c98a4c, #9c6332);
+}
+
+.crate-side + .crate-side {
+  left: calc(var(--record) / 2 + 16px);
+}
+
+.crate-box {
+  position: absolute;
+  bottom: calc(-2px - var(--sunk));
+  left: calc(var(--record) / -2 - 34px);
+  z-index: 3000;
+  width: calc(var(--record) + 68px);
+  height: calc(var(--sunk) + 2px + 40px);
+  border-radius: 4px 4px 2px 2px;
+  box-shadow: 0 5px 9px #0006;
+}
+
+.crate-box i {
+  position: absolute;
+  top: calc(50% - 12px);
+  left: calc(50% - 52px);
+  width: 104px;
+  height: 24px;
+  border-radius: 12px;
+  background: #2b180c;
+  box-shadow: inset 0 4px 6px #000a, 0 1px #fff6;
+}
+
+/* ---- spread out ---- */
+
+.record-grid {
+  position: absolute;
+  inset: 0;
+  padding: 0 24px 24px 6px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--input) transparent;
+}
+
+.grid-title {
+  display: flex;
+  align-items: flex-end;
+  height: 58px;
+  padding-bottom: 12px;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.record-grid section:first-of-type .grid-title {
+  align-items: center;
+  padding-bottom: 0;
+}
+
+.grid-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  column-gap: 14px;
+}
+
+.grid-card {
+  position: relative;
+  display: block;
+  width: 100%;
+  border-radius: 4px;
+  text-align: left;
+}
+
+.grid-card:focus-visible {
+  outline: none;
+}
+
+.grid-cover {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  border-radius: 4px;
+  background: #33241c;
+  box-shadow: 0 6px 12px #0005;
+}
+
+.grid-card:is([aria-pressed="true"], :focus-visible) .grid-cover {
+  outline: 4px solid var(--foreground);
+}
+
+.record-grid .grid-card[data-moving] .grid-cover {
+  outline-color: transparent;
+  will-change: transform;
+}
+
+.grid-title {
+  transition: opacity 160ms;
+}
+
+[data-view="crate"] .grid-title {
+  opacity: 0;
+}
+
+.grid-card:focus-visible .grid-cover {
+  outline-color: var(--primary);
+}
+
+@media (hover: hover) {
+  .grid-cover .record-image {
+    transition: scale 260ms var(--ease-settle);
+  }
+
+  .grid-card:hover .record-image {
+    scale: 1.04;
+  }
+}
+
+.grid-label {
+  display: -webkit-box;
+  height: 64px;
+  padding-top: 8px;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.grid-waiting {
+  aspect-ratio: 4 / 3;
+  margin-bottom: 64px;
+  border-radius: 4px;
+  background: #33241c;
+}
+
+.crate-nothing {
+  padding-top: 12px;
+  font-size: 21px;
+  line-height: 1.4;
+}
+
+.crate-nothing p:first-child {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+
+.crate-nothing a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* ---- songs ---- */
+
+.song-panel {
+  z-index: 30;
+  display: flex;
+  grid-area: panel;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 8px 28px 0 10px;
+}
+
+.song-strip {
+  display: none;
+}
+
+.song-sheet {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.song-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 10px;
+  padding-right: 12px;
+}
+
+.song-head h2 {
+  flex: 1;
+  min-width: 0;
+  font-size: 36px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.045em;
+  overflow-wrap: anywhere;
+}
+
+.song-play {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: var(--cream);
+  color: var(--ink);
+  transition: transform 160ms var(--ease-settle);
+}
+
+.song-play:hover {
+  transform: scale(1.06);
+}
+
+.song-play:active {
+  transform: scale(0.92);
+}
+
+.song-scroll {
+  flex: 1;
+  min-height: 0;
+  margin-left: -12px;
+  padding-bottom: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--input) transparent;
+  animation: songs-in 200ms ease-out;
+}
+
+@keyframes songs-in {
+  from { opacity: 0; }
+}
+
+.song-scroll li button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  min-height: 46px;
+  padding: 6px 12px;
+  border-radius: 7px;
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.song-scroll li button:hover {
+  background: color-mix(in srgb, var(--foreground) 9%, transparent);
+}
+
+.song-scroll li button:focus-visible,
+.song-more a:focus-visible {
+  outline-offset: -3px;
+}
+
+.song-scroll time {
+  flex: none;
+  font-size: 16px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.song-scroll li [aria-current="true"],
+.song-scroll li [aria-current="true"]:hover {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.song-none {
+  padding: 6px 12px;
+  color: var(--muted-foreground);
+  font-size: 18px;
+}
+
+.song-more {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 8px;
+  color: var(--muted-foreground);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.song-more > * {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+
+.song-more a {
+  padding: 0 12px;
+  border-radius: 7px;
+}
+
+.song-more a:hover {
+  background: color-mix(in srgb, var(--foreground) 9%, transparent);
+  color: var(--foreground);
+}
+
+/* ---- smaller laptops and tablets ---- */
+
+@media (max-width: 1240px) {
+  .crate-home {
+    grid-template-columns: 210px minmax(0, 1fr) 360px;
+  }
+
+  .crate-header {
+    gap: 16px;
+    padding: 0 24px;
+  }
+
+  .crate-genres {
+    padding-left: 24px;
+  }
+
+  .crate-genres button {
+    height: 36px;
+    font-size: 15px;
+  }
+
+  .song-panel {
+    padding-right: 12px;
+  }
+
+  .song-head h2 {
+    font-size: 29px;
+  }
+
+  .song-scroll li button {
+    font-size: 19px;
+  }
+}
+
+@media (max-width: 960px) {
+  .crate-home {
+    grid-template:
+      "header header" auto
+      "genres genres" auto
+      "room panel" minmax(0, 1fr)
+      "shelf shelf" var(--shelf) / minmax(0, 1fr) minmax(240px, 42%);
+  }
+
+  .crate-genres {
+    flex-direction: row;
+    gap: 16px;
+    padding: 0 24px;
+    overflow-x: auto;
+  }
+
+  .crate-genres button {
+    height: 40px;
+    padding: 0;
+  }
+
+  .crate-genres [aria-current="true"] {
+    transform: none;
+    color: var(--primary);
+  }
+
+  .record-grid {
+    padding-left: 24px;
+  }
+}
+
+/* ---- phones, upright ---- */
+
+@media (max-width: 767px) and (orientation: portrait), (max-width: 560px) {
+  .crate-home {
+    --shelf: 8px;
+    --song-strip: 46px;
+    grid-template:
+      "header" auto
+      "genres" auto
+      "room" minmax(0, 1fr)
+      "shelf" var(--shelf)
+      "strip" var(--song-strip) / minmax(0, 1fr);
+  }
+
+  .crate-header {
+    gap: 8px;
+    height: calc(56px + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) 12px 0;
+  }
+
+  .crate-search {
+    flex: 1;
+  }
+
+  .view-switch {
+    padding: 3px;
+  }
+
+  .view-switch button {
+    justify-content: center;
+    width: 38px;
+    height: 34px;
+    padding: 0;
+  }
+
+  .view-switch button svg {
+    display: block;
+  }
+
+  .view-switch button span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .crate-genres {
+    padding: 0 12px;
+  }
+
+  .crate-genres button {
+    font-size: 16px;
+  }
+
+  .crate-stack,
+  .crate-gap-probe {
+    --sunk: 16px;
+    --air: 12px;
+    --sides: 72px;
+  }
+
+  .crate-name {
+    font-size: 16px;
+  }
+
+  .crate-side {
+    left: calc(var(--record) / -2 - 16px);
+    width: 8px;
+  }
+
+  .crate-side + .crate-side {
+    left: calc(var(--record) / 2 + 8px);
+  }
+
+  .crate-box {
+    bottom: calc(-1px - var(--sunk));
+    left: calc(var(--record) / -2 - 20px);
+    width: calc(var(--record) + 40px);
+    height: calc(var(--sunk) + 1px + 24px);
+  }
+
+  .crate-box i {
+    top: calc(50% - 9px);
+    left: calc(50% - 42px);
+    width: 84px;
+    height: 18px;
+  }
+
+  .record-grid {
+    padding: 0 12px 16px;
+  }
+
+  .grid-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 10px;
+  }
+
+  .grid-title {
+    font-size: 21px;
+  }
+
+  .grid-label {
+    font-size: 14.5px;
+  }
+
+  /* A strip under the crate that slides up over it. */
+  .song-panel {
+    position: absolute;
+    inset: calc(56px + env(safe-area-inset-top, 0px)) 0 0;
+    padding: 0;
+    background: #30211a;
+    pointer-events: none;
+    visibility: visible;
+    transform: translateY(calc(100% - var(--song-strip)));
+    transition: transform 340ms var(--ease-settle);
+  }
+
+  .song-panel[data-open="true"] {
+    pointer-events: auto;
+    transform: none;
+  }
+
+  .song-strip {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    height: var(--song-strip);
+    padding: 0 14px;
+    font-size: 17px;
+    font-weight: 700;
+    pointer-events: auto;
+  }
+
+  .song-strip b {
+    overflow: hidden;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .song-strip span {
+    flex: none;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  .song-strip:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .song-sheet {
+    visibility: hidden;
+    transition: visibility 0s 340ms;
+  }
+
+  [data-open="true"] .song-sheet {
+    visibility: visible;
+    transition: none;
+  }
+
+  .song-head {
+    padding: 6px 14px 0;
+  }
+
+  .song-head h2 {
+    font-size: 27px;
+  }
+
+  .song-play {
+    width: 48px;
+    height: 48px;
+  }
+
+  .song-scroll {
+    margin: 0;
+    padding: 0 2px 12px;
+  }
+}
+
+/* ---- phones, sideways: the player stands at the right (see globals.css) ---- */
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .crate-home {
+    --shelf: 8px;
+    height: 100dvh;
+    grid-template:
+      "header header" auto
+      "genres genres" auto
+      "room panel" minmax(0, 1fr)
+      "shelf shelf" var(--shelf) / minmax(0, 1fr) minmax(0, 46%);
+  }
+
+  .crate-header {
+    gap: 8px;
+    height: 48px;
+    padding: 0 12px 0 max(12px, env(safe-area-inset-left, 0px));
+  }
+
+  .crate-search {
+    flex: 1;
+  }
+
+  .crate-genres {
+    flex-direction: row;
+    gap: 14px;
+    padding: 0 12px 0 max(12px, env(safe-area-inset-left, 0px));
+    overflow-x: auto;
+  }
+
+  .crate-genres button {
+    height: 32px;
+    padding: 0;
+    font-size: 15px;
+  }
+
+  .crate-stack,
+  .crate-gap-probe {
+    --sunk: 16px;
+    --air: 12px;
+    --sides: 72px;
+  }
+
+  .crate-name {
+    font-size: 15px;
+  }
+
+  .crate-box {
+    bottom: calc(-1px - var(--sunk));
+    left: calc(var(--record) / -2 - 16px);
+    width: calc(var(--record) + 32px);
+    height: calc(var(--sunk) + 1px + 20px);
+  }
+
+  .crate-box i {
+    top: calc(50% - 8px);
+    left: calc(50% - 36px);
+    width: 72px;
+    height: 16px;
+  }
+
+  .crate-side {
+    left: calc(var(--record) / -2 - 13px);
+    width: 7px;
+  }
+
+  .crate-side + .crate-side {
+    left: calc(var(--record) / 2 + 6px);
+  }
+
+  .song-panel {
+    padding: 0 8px 0 6px;
+  }
+
+  .song-head {
+    margin-bottom: 2px;
+  }
+
+  .song-head h2 {
+    font-size: 21px;
+  }
+
+  .song-play {
+    width: 42px;
+    height: 42px;
+  }
+
+  .song-scroll li button {
+    min-height: 40px;
+    font-size: 16px;
+  }
+
+  .record-grid {
+    padding-left: max(12px, env(safe-area-inset-left, 0px));
+  }
+
+  .grid-cards {
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  }
+}

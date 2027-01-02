@@ -157,6 +157,8 @@ export function createYouTubePlayer(
 export function mountYouTubeFrame(api: YouTubeApi, videoId: string, startSeconds: number, events: YouTubePlayerEvents) {
   const frame = document.createElement("div");
   frame.className = "player-frame";
+  // Lets the bar slide in first. Nothing plays yet: YouTube still has to load.
+  frame.dataset.new = "true";
   const host = document.createElement("div");
   frame.append(host);
   document.body.append(frame);
