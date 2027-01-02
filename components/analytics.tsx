@@ -39,6 +39,14 @@ function getIdentifier(storage: Storage, key: string) {
 
 export function trackEvent(event: ProductEvent) {
   if (typeof window === "undefined") return;
+  try {
+    sendEvent(event);
+  } catch {
+    // Storage can be blocked. Counting visits must never stop what the visitor asked for.
+  }
+}
+
+function sendEvent(event: ProductEvent) {
   const payload = {
     ...event,
     route: window.location.pathname,
@@ -55,7 +63,7 @@ export function trackEvent(event: ProductEvent) {
     headers: { "content-type": "application/json" },
     body,
     keepalive: true,
-  });
+  }).catch(() => undefined);
 }
 
 export function AnalyticsOnMount({ event }: { event: ProductEvent }) {

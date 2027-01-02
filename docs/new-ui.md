@@ -13,6 +13,7 @@ touches what is playing. The other pages work as before, in the same style.
 | Search that forgives typing mistakes | `lib/crate-search.ts` |
 | The page, the crate, the grid, the songs | `components/crate/` |
 | A record travelling to the player or a concert page | `lib/record-flight.ts` |
+| Random pick, in the same style | `components/random-pick.tsx` |
 | The player | `lib/site-playback.ts`, see `docs/keep-playing.md` |
 
 - **The server sends the crate already drawn.** The page has the records around

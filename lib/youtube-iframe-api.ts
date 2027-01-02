@@ -19,6 +19,8 @@ export type YouTubeStateChangeEvent = { data: number; target: unknown };
 export type YouTubePlayerEvents = {
   onReady: (event: YouTubePlayerEvent) => void;
   onStateChange: (event: YouTubeStateChangeEvent) => void;
+  /** YouTube cannot play this video here. */
+  onError?: () => void;
 };
 
 export type YouTubeApi = {
@@ -186,6 +188,7 @@ export function mountYouTubeFrame(api: YouTubeApi, videoId: string, startSeconds
         events.onReady(event);
       },
       onStateChange: events.onStateChange,
+      onError: events.onError,
     },
   });
 

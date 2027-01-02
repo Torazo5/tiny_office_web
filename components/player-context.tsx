@@ -1,13 +1,12 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import type { PlayableConcert, PlaybackPreferences, PlaybackState } from "@/lib/concert-playback";
+import { playingTarget, type PlayableConcert, type PlaybackPreferences, type PlaybackState } from "@/lib/concert-playback";
 import { isReloadedDocument, openPagePlace, type PagePlace } from "@/lib/page-memory";
 import { parseConcertPlace, type ConcertPlace } from "@/lib/playback-place";
+import { firstSongStart } from "@/lib/playback-queue";
 import type { PlaybackSettings } from "@/lib/playback-settings";
-import { concertPlayback, useConcertPlayback } from "@/lib/site-playback";
-
-type PageState = PlaybackPreferences & { time: number };
+import { concertPlayback, useConcertPlayback, useDefaultSettings } from "@/lib/site-playback";
 
 /**
  * One concert page's view of the site player. While this concert is the one in
@@ -64,17 +63,13 @@ export function PlayerProvider({
   children: React.ReactNode;
 }) {
   const { videoId } = concert;
-  const [page, setPage] = useState<PageState>({
-    time: requestedStart ?? concert.songs[0]?.clipStart ?? 0,
-    onlySongs: initialOnlySongMode,
-    autoplay: true,
-    settings: initialPlaybackSettings,
-  });
+  const [startTime, setStartTime] = useState(requestedStart ?? firstSongStart(concert));
+  useDefaultSettings(initialPlaybackSettings);
   const [isOpen, setIsOpen] = useState(false);
   const isCurrent = useConcertPlayback((state) => state.concert?.videoId === videoId);
   // Read once: React may run the effect twice, and leaving the first run saves.
   const openedRef = useRef<{ place: PagePlace; saved: ConcertPlace | null } | null>(null);
-  const openingRef = useRef({ concert, page, requestedStart, shouldAutoplay });
+  const openingRef = useRef({ concert, startTime, requestedStart, shouldAutoplay, initialOnlySongMode });
 
   useEffect(() => {
     const opening = openingRef.current;
@@ -84,35 +79,36 @@ export function PlayerProvider({
       return { place, saved: parseConcertPlace(place.read(), opening.concert.duration) };
     })();
     const { place, saved } = openedRef.current;
-    const start = { ...opening.page, ...saved };
+    const time = saved?.time ?? opening.startTime;
+    if (opening.initialOnlySongMode && !saved && !isReloadedDocument()) concertPlayback.setPreferences({ onlySongs: true });
     const before = concertPlayback.getState();
 
     if (before.isStarted && before.concert?.videoId === videoId) {
       // Already playing: carry on, unless a link just asked for one of its songs.
-      if (!saved && opening.requestedStart !== null) concertPlayback.seek(opening.requestedStart);
+      if (!saved && opening.requestedStart !== null) concertPlayback.pickSong(opening.requestedStart);
     } else if (!before.isStarted) {
       // A refresh or Back must never start the sound by itself, even on an autoplay link.
-      if (opening.shouldAutoplay && !saved && !isReloadedDocument()) concertPlayback.play(opening.concert, start.time, start);
-      else concertPlayback.cue(opening.concert, start.time, start);
+      if (opening.shouldAutoplay && !saved && !isReloadedDocument()) concertPlayback.play(opening.concert, time);
+      else concertPlayback.cue(opening.concert, time);
     }
 
-    let latest: PageState | null = null;
+    let latest: number | null = null;
     const follow = (state: PlaybackState) => {
       if (state.concert?.videoId === videoId) {
-        latest = { time: state.time, onlySongs: state.onlySongs, autoplay: state.autoplay, settings: state.settings };
-      } else if (latest) {
+        latest = state.time;
+      } else if (latest !== null) {
         // The bar was closed or moved on: stay at the last point, ready to play again.
-        setPage(latest);
+        setStartTime(latest);
       }
     };
     follow(concertPlayback.getState());
     const save = () => {
-      if (latest) place.save({ time: latest.time, onlySongs: latest.onlySongs, autoplay: latest.autoplay } satisfies ConcertPlace);
+      if (latest !== null) place.save({ time: latest } satisfies ConcertPlace);
     };
     const unsubscribe = concertPlayback.subscribe(() => follow(concertPlayback.getState()));
     const intervalId = window.setInterval(save, 2000);
     window.addEventListener("pagehide", save);
-    setPage(start);
+    setStartTime(time);
     setIsOpen(true);
     return () => {
       window.clearInterval(intervalId);
@@ -128,37 +124,39 @@ export function PlayerProvider({
     if (isOpen) concertPlayback.updateConcert(concert);
   }, [concert, isOpen]);
 
-  const onlySongs = useConcertPlayback((state) => isCurrent ? state.onlySongs : page.onlySongs);
-  const autoplay = useConcertPlayback((state) => isCurrent ? state.autoplay : page.autoplay);
-  const settings = useConcertPlayback((state) => isCurrent ? state.settings : page.settings);
-  const activeSongIndex = useConcertPlayback((state) => songIndexAt(concert, isCurrent ? state.time : page.time));
+  const onlySongs = useConcertPlayback((state) => state.onlySongs);
+  const autoplay = useConcertPlayback((state) => state.autoplay);
+  const settings = useConcertPlayback((state) => state.settings);
+  const activeSongIndex = useConcertPlayback((state) => {
+    const queuedSong = isCurrent && playingTarget(state)?.song;
+    // The queue knows its song. This page can already have newer times for it.
+    if (queuedSong) return state.isBetweenSongs ? null : queuedSong.index;
+    return songIndexAt(concert, isCurrent ? state.time : startTime);
+  });
   const preferences = useMemo(() => ({ onlySongs, autoplay, settings }), [autoplay, onlySongs, settings]);
 
-  const setPreferences = useCallback((change: Partial<PlaybackPreferences>) => {
-    if (isCurrent) concertPlayback.setPreferences(change);
-    else setPage((current) => ({ ...current, ...change }));
-  }, [isCurrent]);
+  const setPreferences = useCallback((change: Partial<PlaybackPreferences>) => concertPlayback.setPreferences(change), []);
   const setOnlySongMode = useCallback((enabled: boolean) => setPreferences({ onlySongs: enabled }), [setPreferences]);
 
   const seek = useCallback((seconds: number, isFinal = true) => {
     if (isCurrent) concertPlayback.seek(seconds, isFinal);
-    else setPage((current) => ({ ...current, time: Math.min(Math.max(0, seconds), concert.duration) }));
+    else setStartTime(Math.min(Math.max(0, seconds), concert.duration));
   }, [concert, isCurrent]);
 
   const togglePlay = useCallback(() => {
     if (isCurrent) concertPlayback.toggle();
-    else concertPlayback.play(concert, page.time, preferences);
-  }, [concert, isCurrent, page.time, preferences]);
+    else concertPlayback.play(concert, startTime);
+  }, [concert, isCurrent, startTime]);
 
   /** Picking a song is a clear request to hear it, even if another concert is playing. */
   const setStartAt = useCallback((seconds: number) => {
-    if (isCurrent) concertPlayback.seek(seconds);
-    else concertPlayback.play(concert, seconds, preferences);
-  }, [concert, isCurrent, preferences]);
+    if (isCurrent) concertPlayback.pickSong(seconds);
+    else concertPlayback.play(concert, seconds);
+  }, [concert, isCurrent]);
 
   const player = useMemo(
-    () => ({ concert, isCurrent, isOpen, startTime: page.time, preferences, setPreferences, setOnlySongMode, seek, togglePlay, isSignedIn }),
-    [concert, isCurrent, isOpen, isSignedIn, page.time, preferences, seek, setOnlySongMode, setPreferences, togglePlay],
+    () => ({ concert, isCurrent, isOpen, startTime, preferences, setPreferences, setOnlySongMode, seek, togglePlay, isSignedIn }),
+    [concert, isCurrent, isOpen, isSignedIn, startTime, preferences, seek, setOnlySongMode, setPreferences, togglePlay],
   );
   const songActivity = useMemo(() => ({ activeSongIndex, setStartAt }), [activeSongIndex, setStartAt]);
 

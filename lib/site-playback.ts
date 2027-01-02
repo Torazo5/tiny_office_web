@@ -4,6 +4,8 @@ import { useEffect, useSyncExternalStore } from "react";
 import { recordListeningProgress } from "@/app/listening/actions";
 import { trackEvent } from "@/components/analytics";
 import { ConcertPlayback, INITIAL_PLAYBACK_STATE, type PlayableConcert, type PlaybackState } from "@/lib/concert-playback";
+import type { PlaybackSettings } from "@/lib/playback-settings";
+import { rememberPlayed } from "@/lib/recently-played";
 import { loadYouTubeIframeApi, mountYouTubeFrame } from "@/lib/youtube-iframe-api";
 
 /** The site's one concert player. It lives as long as the tab does not load a new document. */
@@ -17,6 +19,8 @@ export const concertPlayback = new ConcertPlayback({
   recordProgress: (videoId, seconds) => void recordListeningProgress(videoId, seconds).catch(() => undefined),
   onSongStarted: (performanceVideoId, songIndex) =>
     trackEvent({ eventName: "song_play_started", source: "video_embed", performanceVideoId, songIndex }),
+  onQueueItemStarted: ({ item, concert, song }) =>
+    rememberPlayed({ ...item, title: song?.title ?? concert.artist, artist: concert.artist }),
   storage: () => window.sessionStorage,
 });
 
@@ -27,6 +31,11 @@ export function useConcertPlayback<Value>(select: (state: PlaybackState) => Valu
     () => select(concertPlayback.getState()),
     () => select(INITIAL_PLAYBACK_STATE),
   );
+}
+
+/** Uses the account's default gaps and fades, unless the listener chose others in this tab. */
+export function useDefaultSettings(settings: PlaybackSettings) {
+  useEffect(() => concertPlayback.offerSettings(settings), [settings]);
 }
 
 /** Keeps the video from being covered while a dialog or guide is open. */

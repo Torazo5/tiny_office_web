@@ -12,7 +12,8 @@ import { FIND_IN_CRATE_EVENT } from "@/components/player-bar";
 import { searchFieldClass } from "@/components/search-form";
 import { Crate, CRATE_PLACE_COOKIE, formatCratePlace, GENRES, unpackRecord, type CrateRecord, type CrateRow, type CrateSlice } from "@/lib/crate";
 import { buildSearchIndex, searchCrate } from "@/lib/crate-search";
-import { DEFAULT_PLAYBACK_SETTINGS, type PlaybackSettings } from "@/lib/playback-settings";
+import { firstSongStart } from "@/lib/playback-queue";
+import type { PlaybackSettings } from "@/lib/playback-settings";
 import { departingVideoId, departRecord, flyRecord, landRecord, MELTS_AT, prefersStillness, UNDER_PLAYER } from "@/lib/record-flight";
 import { concertPlayback, warmUpPlayer } from "@/lib/site-playback";
 import "./crate.css";
@@ -239,24 +240,21 @@ export function CrateHome({ slice, initialIndex, initialSpread, initialQuery, in
     setIsSheetOpen(false);
   }
 
-  const settingsRef = useRef<PlaybackSettings>(DEFAULT_PLAYBACK_SETTINGS);
-  useEffect(() => { settingsPromise.then((settings) => { settingsRef.current = settings; }, () => undefined); }, [settingsPromise]);
+  useEffect(() => { settingsPromise.then((settings) => concertPlayback.offerSettings(settings), () => undefined); }, [settingsPromise]);
 
   const play = useCallback((record: CrateRecord | undefined, song?: number) => {
     if (!record) return;
     const state = concertPlayback.getState();
     if (state.isStarted && state.concert?.videoId === record.videoId) {
       if (song === undefined) return concertPlayback.toggle();
-      concertPlayback.seek(state.concert.songs[song]?.clipStart ?? record.songs[song].clipStart);
+      concertPlayback.pickSong(state.concert.songs[song]?.clipStart ?? record.songs[song].clipStart);
       if (!state.isPlaying) concertPlayback.resume();
       return;
     }
     const from = stageRef.current?.pictureBox();
     const isCrateShown = from && !wantsGridNow.current;
-    const { onlySongs, autoplay, settings } = state;
-    const preferences = state.isStarted ? { onlySongs, autoplay, settings } : { onlySongs: false, autoplay: true, settings: settingsRef.current };
     const { videoId, artist, duration, songs } = record;
-    concertPlayback.play({ videoId, artist, duration, songs }, songs[song ?? 0]?.clipStart ?? 0, preferences);
+    concertPlayback.play({ videoId, artist, duration, songs }, song === undefined ? firstSongStart(record) : songs[song].clipStart);
     trackEvent({ eventName: "performance_opened", source: "crate", performanceVideoId: videoId });
     if (hasSession) {
       // A signed-in listener may have chosen other song times for this concert.
