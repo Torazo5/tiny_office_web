@@ -167,6 +167,10 @@ export function mountYouTubeFrame(api: YouTubeApi, videoId: string, startSeconds
     width: "100%",
     height: "100%",
     playerVars: {
+      // The bar and the concert page have their own controls. These are fixed when
+      // the iframe is created, so they apply in both places.
+      controls: 0,
+      fs: 0,
       playsinline: 1,
       rel: 0,
       modestbranding: 1,

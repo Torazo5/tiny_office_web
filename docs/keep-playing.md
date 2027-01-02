@@ -60,6 +60,11 @@ Read on 2027-01-02:
 - Nothing may be drawn over the player. The bar's video is above everything
   else, and the slim bar hides if it would cover the video on the page. Dialogs
   on a concert page can still cover the video there, as they did before.
+- YouTube's control bar and full-screen button are off, through its documented
+  `controls` and `fs` settings. That also removes its captions, quality and
+  full-screen buttons on the concert page, because one player serves both places.
+  The title, share button, pause button and YouTube logo still show on hover.
+  The policies forbid hiding or disabling YouTube's links, so those stay.
 - No background play, and no sound without the video. That is why the bar cannot
   be minimised while playing.
 - Autoplay only when more than half the player is visible, one at a time.
@@ -69,7 +74,7 @@ Read on 2027-01-02:
 
 **The cost on a phone:** the bar takes 297px of an 844px screen, and the
 widescreen picture has black bands. Held sideways it takes more than half the
-height. The rules leave no smaller option with the video playing.
+height. The video cannot be shorter; trimming the rest would save about 35px.
 
 ## Seen once
 
