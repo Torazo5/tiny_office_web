@@ -59,7 +59,7 @@ export function SiteMenu({ isOverlay, children }: { isOverlay: boolean; children
         }}
         className={`site-menu-panel ${isOverlay
           ? "absolute top-full right-3 z-60 max-h-[calc(100dvh-5rem-var(--player-bar-height))] w-[min(20rem,calc(100%-1.5rem))] overflow-y-auto rounded-xl bg-popover p-2 shadow-[0_18px_50px_#0009] md:right-6"
-          : "order-last basis-full rounded-xl bg-popover p-2 sm:columns-2 lg:columns-3"}`}
+          : "order-last basis-full rounded-xl bg-popover p-2 sm:grid sm:grid-cols-2 lg:grid-cols-4"}`}
       >
         {children}
         <button

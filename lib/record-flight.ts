@@ -20,6 +20,8 @@ type Flight = {
   isQuick?: boolean;
   /** Melts into what it lands on over the last stretch. */
   isMelting?: boolean;
+  /** Nothing is drawn below this line: a record goes in behind the front of the crate. */
+  floor?: number;
   zIndex: number;
 };
 
@@ -43,7 +45,7 @@ export function recordPicture(videoId: string, size: "mqdefault" | "hqdefault" |
 }
 
 /** Returns the animation, or null when nothing should move. */
-export function flyRecord({ videoId, from, to, focus = 50, lift = 0, duration = 460, isQuick = false, isMelting = false, zIndex }: Flight): Animation | null {
+export function flyRecord({ videoId, from, to, focus = 50, lift = 0, duration = 460, isQuick = false, isMelting = false, floor, zIndex }: Flight): Animation | null {
   if (prefersStillness() || from.width < 1 || to.width < 1) return null;
   const frame = document.createElement("div");
   frame.className = "record-flight";
@@ -51,7 +53,7 @@ export function flyRecord({ videoId, from, to, focus = 50, lift = 0, duration = 
   // Drawn at the larger size, so it is never blurry from scaling up.
   const width = Math.max(from.width, to.width);
   const height = Math.max(from.height, to.height);
-  Object.assign(frame.style, { width: `${width}px`, height: `${height}px`, zIndex: String(zIndex), borderRadius: "5px" });
+  Object.assign(frame.style, { width: `${width}px`, height: `${height}px`, borderRadius: "5px" });
   const inner = document.createElement("div");
   const picture = new Image();
   picture.src = recordPicture(videoId, "sddefault");
@@ -84,11 +86,15 @@ export function flyRecord({ videoId, from, to, focus = 50, lift = 0, duration = 
     });
     innerFrames.push({ transform: `scale(${even / scaleX}, ${even / scaleY})` });
   }
-  document.body.append(frame);
+  const opening = document.createElement("div");
+  opening.className = "record-flight-window";
+  Object.assign(opening.style, { zIndex: String(zIndex), height: floor === undefined ? "100%" : `${floor}px` });
+  opening.append(frame);
+  document.body.append(opening);
   if (isMelting) inner.animate([{ opacity: 1 }, { opacity: 1, offset: MELTS_AT }, { opacity: 0 }], { duration, fill: "both" });
   inner.animate(innerFrames, { duration, fill: "both" });
   const animation = frame.animate(outerFrames, { duration, fill: "both" });
-  animation.finished.catch(() => undefined).then(() => frame.remove());
+  animation.finished.catch(() => undefined).then(() => opening.remove());
   return animation;
 }
 
@@ -102,11 +108,11 @@ export function departRecord(videoId: string, from: Box, focus = 50) {
 }
 
 /** Call from a layout effect on the page it arrives at. */
-export function landRecord(videoId: string, to: Box, { focus, isMelting, zIndex }: Pick<Flight, "focus" | "isMelting" | "zIndex">) {
+export function landRecord(videoId: string, to: Box, { focus, isMelting, floor, zIndex }: Pick<Flight, "focus" | "isMelting" | "floor" | "zIndex">) {
   const flight = departing;
   departing = null;
   if (!flight || flight.videoId !== videoId || performance.now() - flight.at > PATIENCE_MS) return null;
-  return flyRecord({ videoId, from: flight.from, to, focus: focus ?? flight.focus, duration: 420, isQuick: true, isMelting, zIndex });
+  return flyRecord({ videoId, from: flight.from, to, focus: focus ?? flight.focus, duration: 420, isQuick: true, isMelting, floor, zIndex });
 }
 
 /** The concert whose page is open. */

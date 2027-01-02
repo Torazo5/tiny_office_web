@@ -33,7 +33,7 @@ export function SearchForm({ searchQuery }: { searchQuery: string }) {
         type="search"
         name="q"
         defaultValue={searchQuery}
-        placeholder="Find an artist or song"
+        placeholder="Find artist or song"
         className={searchFieldClass}
         aria-label="Find an artist or song"
       />

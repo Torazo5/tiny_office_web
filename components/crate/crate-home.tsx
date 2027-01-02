@@ -309,7 +309,8 @@ export function CrateHome({ slice, initialIndex, initialSpread, initialQuery, in
     const box = stageRef.current?.pictureBox();
     const videoId = departingVideoId();
     if (!box || !videoId || wantsGridNow.current) return;
-    const flight = landRecord(videoId, box, { focus: crate.recordAt(startIndex)?.focus, isMelting: true, zIndex: UNDER_PLAYER });
+    const floor = homeRef.current?.querySelector(".crate-box")?.getBoundingClientRect().top;
+    const flight = landRecord(videoId, box, { focus: crate.recordAt(startIndex)?.focus, isMelting: true, floor, zIndex: UNDER_PLAYER });
     if (!flight) return;
     // Its place in the crate is empty until it is nearly there.
     const home = homeRef.current;
@@ -439,7 +440,7 @@ export function CrateHome({ slice, initialIndex, initialSpread, initialQuery, in
             }}
             autoComplete="off"
             enterKeyHint="search"
-            placeholder="Find an artist or song"
+            placeholder="Find artist or song"
             aria-label="Find an artist or song"
             className={searchFieldClass}
           />

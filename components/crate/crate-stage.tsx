@@ -327,7 +327,7 @@ function createEngine({ stage, stack, gapProbe, index: startIndex, latest }: {
   }
 
   function go(index: number, isInstant = false) {
-    readyBehind = READY_BEHIND;
+    if (!isInstant) readyBehind = READY_BEHIND;
     motion.goTo(index, isInstant || prefersStillness());
     reportFront();
     wake();

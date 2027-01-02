@@ -159,7 +159,8 @@ function GuidedHints({
     };
   }, [complete, step]);
 
-  if (complete || !step) return null;
+  // Nothing is shown before the place it points to is known, so the tip never jumps.
+  if (complete || !step || !targetRect) return null;
 
   function finish() {
     try {
@@ -180,36 +181,28 @@ function GuidedHints({
     setStepIndex(nextStep);
   }
 
-  const cardWidth = typeof window === "undefined" ? 360 : Math.min(360, window.innerWidth - 32);
-  const cardLeft = targetRect
-    ? Math.min(Math.max(16, targetRect.left), window.innerWidth - cardWidth - 16)
-    : 16;
+  const cardWidth = Math.min(360, window.innerWidth - 32);
+  const cardLeft = Math.min(Math.max(16, targetRect.left), window.innerWidth - cardWidth - 16);
   // The player bar stays on top of everything, so the tip keeps clear of it.
-  const roomBottom = typeof window === "undefined" ? 0 : window.innerHeight - parseFloat(getComputedStyle(document.body).paddingBottom || "0");
-  const cardAboveTarget = targetRect && targetRect.bottom + 250 > roomBottom - 16;
-  const cardTop = targetRect
-    ? cardAboveTarget
-      ? Math.max(16, targetRect.top - 244)
-      : Math.min(targetRect.bottom + 18, roomBottom - 236)
-    : 16;
+  const roomBottom = window.innerHeight - parseFloat(getComputedStyle(document.body).paddingBottom || "0");
+  const cardAboveTarget = targetRect.bottom + 250 > roomBottom - 16;
+  const cardTop = cardAboveTarget
+    ? Math.max(16, targetRect.top - 244)
+    : Math.min(targetRect.bottom + 18, roomBottom - 236);
 
   return (
     <>
       <div className="fixed inset-0 z-50 bg-black/70" aria-hidden="true" />
       <aside
-        className="fixed z-[70] w-[calc(100%-2rem)] rounded-xl bg-popover p-5 shadow-2xl"
-        style={{ width: cardWidth, left: cardLeft, top: cardTop }}
+        className="fixed top-0 left-0 z-[70] w-[calc(100%-2rem)] rounded-xl bg-popover p-5 shadow-2xl"
+        style={{ width: cardWidth, transform: `translate(${Math.round(cardLeft)}px, ${Math.round(cardTop)}px)` }}
         aria-live="polite"
         aria-label={`Feature hint ${stepIndex + 1} of ${steps.length}`}
       >
-        {targetRect && (
-          <span
-            aria-hidden="true"
-            className={`absolute left-7 h-3 w-3 rotate-45 bg-popover ${
-              cardAboveTarget ? "-bottom-1.5" : "-top-1.5"
-            }`}
-          />
-        )}
+        <span
+          aria-hidden="true"
+          className={`absolute left-7 h-3 w-3 rotate-45 bg-popover ${cardAboveTarget ? "-bottom-1.5" : "-top-1.5"}`}
+        />
       <div className="flex items-center justify-between gap-3">
         <span className="font-mono text-[14px] font-semibold text-primary">
           Tip {stepIndex + 1} of {steps.length}
