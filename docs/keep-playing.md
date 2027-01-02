@@ -13,7 +13,7 @@ one) at 1440x900. Times come from YouTube's own messages, not from our code.
   31.35 s in 31.35 s of real time. Same iframe, no reload, no pause or buffering.
 - Scrolling a concert page moves the video into the bar and back, still playing.
 - Also checked: section clicks, dragging, keyboard, playing another concert,
-  Random pick against the bar, refresh, close, Only songs, and autoplay to the
+  a playlist against the bar, refresh, close, Only songs, and autoplay to the
   next concert. Phone layouts at 390x844, 320x640 and 844x390 (emulated).
 
 ## How it behaves
@@ -28,12 +28,48 @@ one) at 1440x900. Times come from YouTube's own messages, not from our code.
   to go to that point. Talking is a thin dotted line, not a block.
 - Every song is at least 24px wide, so very short songs look longer than they
   are. Songs whose saved length is zero or negative get no section.
-- A playlist, Random pick or the review page pauses the bar, and the other way
+- A playlist or the review page pauses the bar, and the other way
   round. The bar stays, so you can carry on.
 - After a refresh the bar comes back paused at the same point. Browsers block
   sound that starts by itself after a page load.
 - Autoplay continues in the bar and leaves you on the page you are on. If you
   are on the finished concert's page, that page follows.
+
+## Settings and the random queue
+
+Autoplay, Only songs, and gaps and fades exist once, in the site player. The bar,
+Random pick and every concert page show and change the same ones, and they last
+as long as the tab. An account's default gaps and fades apply until the listener
+chooses others. Playlists still have their own player and settings.
+
+Random pick gives the site player a shuffled queue of songs or whole concerts:
+
+- **Next and previous move through the queue**, in the bar too. Songs inside a
+  whole concert are reached on the bar's timeline.
+- **Autoplay on:** a song is followed by the next one with the chosen gap and
+  fades; a whole concert by the next one after the usual countdown.
+- **Autoplay off:** playback stops at the end of the song or concert. Play then
+  repeats the song, and next goes on. The switch counts until the last moment.
+- **The queue never changes the page you are on.** The next item plays in the bar.
+- **Play something else** (a concert, or a song in the crate or on a concert page)
+  and it plays as usual, with the usual autoplay. The queue waits on Random pick,
+  under "Pick up where you left off". Closing the player does the same.
+- **Whole concerts:** a song picked from the concert that is playing only moves
+  within it. The queue goes on after the concert.
+- **Moving on the bar's timeline keeps the queue:** it goes on after the song you
+  moved to. Talk plays as talk, and the song after it joins when it starts.
+- **Only songs switched off while it skips the talk** plays that talk after all.
+- **New song times for a concert** wait while a song of it is current in the
+  queue, playing or paused: that song keeps the times it started with, and the
+  next one uses the new times. Everywhere else they count at once. In a waiting
+  queue, a place outside the song's new times moves to its start.
+- **Something played again** from "Recently played" comes next, and the rest follows.
+- **Videos YouTube refuses are skipped**, also with autoplay off. After five in a
+  row it stops and says so.
+- A refresh brings back the queue, paused, at the same point. At its end it stops.
+- A song or concert left at its very end starts over, after a refresh and under
+  "Pick up where you left off". The queue never changes to another song by itself.
+- Songs under a minute are left out, because such short times are rarely right.
 
 ## What still stops the music
 
@@ -95,7 +131,8 @@ locks.
 1. Try it on a real iPhone. Starting sound after switching videos is the most
    likely thing to be blocked there.
 2. Decide whether the phone bar's size is acceptable in the redesign.
-3. Move playlists and Random pick into the same player, so they also follow you.
+3. Move playlists into the same player, so they also follow you. Random pick is
+   already there, and its queue (`lib/playback-queue.ts`) could carry a playlist.
 4. Ask YouTube, or accept the risk, on hidden-tab autoplay.
 5. Fix the few concerts with broken song times; their sections are only as good
    as the data.
@@ -104,5 +141,6 @@ locks.
 
 `lib/concert-playback.ts` is the player, outside React. `lib/song-timeline.ts`
 turns a press into a song and time. `lib/active-player.ts` keeps one player
-going at a time. `components/player-bar.tsx` sits in the root layout, and
+going at a time. `lib/random-pick.ts` shuffles, and `components/random-pick.tsx`
+is its page. `components/player-bar.tsx` sits in the root layout, and
 `app/api/next-concert` picks what autoplay plays next.

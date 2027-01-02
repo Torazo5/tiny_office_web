@@ -232,6 +232,18 @@ export async function getSelectedPresetId(videoId: string, userId: string, varia
   return data?.preset_id ?? null;
 }
 
+/** The concerts this listener chose their own song times for, usually only a few. */
+export async function getConcertsWithSelectedPreset(userId: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("performance_preset_selections")
+    .select("performance_video_id")
+    .eq("user_id", userId);
+  throwIfError("Loading selected listening presets", error);
+  const concerts = await Promise.all((data ?? []).map((row) => getPerformanceWithSelectedPreset(row.performance_video_id, userId)));
+  return concerts.flatMap(({ performance }) => performance ?? []);
+}
+
 export function applyListeningPreset(performance: Performance, preset: ListeningPreset | null) {
   if (!preset || preset.performanceVideoId !== performance.videoId) return performance;
   return {

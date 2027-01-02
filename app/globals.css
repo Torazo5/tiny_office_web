@@ -285,6 +285,11 @@
   display: block;
 }
 
+/* Random pick after a refresh: its queue is about to come back, so the start screen is not shown first. */
+:root[data-queue] .random-pick-waiting {
+  visibility: hidden;
+}
+
 .player-bar {
   display: grid;
   gap: var(--bar-pad);
@@ -383,6 +388,36 @@ body:has(.crate-home) .player-bar::before {
 
   @keyframes bar-leaves {
     to { transform: translateX(104%); }
+  }
+}
+
+/* The smallest phones sideways: everything closer together, and the names on one line. */
+@media (orientation: landscape) and (max-height: 355px) {
+  :root {
+    --bar-timeline-height: 40px;
+  }
+
+  .player-frame[data-place="bar"] {
+    top: 4px;
+  }
+
+  .player-bar[data-video="bar"] {
+    gap: 3px;
+    padding-top: 4px;
+    padding-bottom: 2px;
+  }
+
+  .player-bar[data-video="bar"] .player-bar-info {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .player-bar[data-video="bar"] .player-bar-info > * {
+    min-width: 0;
+    font-size: 15px;
+    line-height: 17px;
   }
 }
 

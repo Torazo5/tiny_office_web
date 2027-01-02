@@ -62,7 +62,7 @@ Never expose `SUPABASE_SECRET_KEY`, `ADMIN_PASSWORD`, or
 | `/video/[id]` | YouTube performance player, song timeline, ratings, reviews, and presets |
 | `/playlists` | Signed-in user playlist library |
 | `/playlist/[id]` | Song or full-video playlist with playback controls |
-| `/adventure` | Random song-clips or full-performance listening |
+| `/random-pick` | Random songs or whole concerts, one after another (`/adventure` leads here) |
 | `/profile` | Public profile settings, top-four favorites, listening stats, and reviews |
 | `/review` | Admin queue for listed accounts, behind a password, and preset moderation |
 | `/review/[id]` | Timeline editor for presets, truth requests, and main-truth updates |

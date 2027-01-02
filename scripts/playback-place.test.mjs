@@ -11,7 +11,7 @@ const tracks = [
 const place = (track, time, rest = {}) => ({ track: playlistTrackKey(track), time, isLooping: false, shuffle: null, ...rest });
 
 test("a concert place is restored, or starts over once it was finished", () => {
-  assert.deepEqual(parseConcertPlace({ time: 61.5, onlySongs: true, autoplay: false }, 900), { time: 61.5, onlySongs: true, autoplay: false });
+  assert.deepEqual(parseConcertPlace({ time: 61.5 }, 900), { time: 61.5 });
   assert.equal(parseConcertPlace({ time: 898 }, 900).time, 0);
   assert.equal(parseConcertPlace({ time: 5000 }, 900).time, 0);
 });

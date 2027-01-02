@@ -3,6 +3,14 @@
 Use this file for major errors and their outcomes. Do not include secrets,
 tokens, personal data, or full environment-variable values.
 
+### 2027-01-02 — Random pick did not start when the browser blocks storage
+
+- **Symptom and impact:** With site storage blocked, Shuffle songs and Shuffle whole concerts did nothing: the start screen stayed.
+- **Root cause / evidence:** The visit count was sent before playback started, and reading its identifier from storage threw a `SecurityError` that stopped the rest of the click. Found in review and repeated in a browser with storage reads made to fail.
+- **Systems and files:** `components/analytics.tsx`, `components/random-pick.tsx`.
+- **Resolution / next action:** Counting can no longer throw into the page, and playback starts first.
+- **Verification:** `scripts/analytics.test.mjs`, and Shuffle songs played in a production build with storage reads failing. `npm run build`, `npm test` and `npm run lint` passed.
+
 ### 2027-01-02 — Sign-in and admin access were too permissive
 
 - **Symptom and impact:** A login review found several weak spots: loose checks on the return address after sign-in, sign-in messages taken from the address, accounts without a confirmed email, and admin mode protected by a password alone. No misuse is known.
@@ -915,3 +923,21 @@ tokens, personal data, or full environment-variable values.
   WSL2 or another Linux Node.js runtime.
 - **Verification:** `git diff --check` passed; the build did not reach the
   application compilation phase in this shell.
+
+### 2027-01-02 — Random pick ignored the site's player and autoplay
+
+- **Symptom and impact:** On Random pick, autoplay could not be changed and the
+  switch elsewhere had no effect. The player bar did not show its songs, and the
+  music stopped on leaving the page.
+- **Root cause / evidence:** The page played through the playlist player, which
+  creates its own YouTube player with its own settings. Each concert page also
+  kept its own copy of autoplay and Only songs.
+- **Systems and files:** `lib/concert-playback.ts`, `lib/playback-queue.ts`,
+  `components/random-pick.tsx`, `components/player-context.tsx`,
+  `components/player-bar.tsx`.
+- **Resolution / next action:** The site player now plays the random queue and
+  holds the only copy of the settings. The rules are in `docs/keep-playing.md`.
+  Playlists still use their own player.
+- **Verification:** Lint, types, tests and production build passed. Checked with
+  real YouTube playback at desktop and phone sizes, and signed in with pretend
+  data.

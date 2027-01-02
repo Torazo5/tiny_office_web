@@ -32,7 +32,6 @@ type PlayerControlsProps = {
   onScrubEnd?: () => void;
   volume: number;
   onVolumeChange: (volume: number) => void;
-  playButtonHintTarget?: string;
   modeControl?: React.ReactNode;
 };
 
@@ -70,7 +69,6 @@ export function PlayerControls({
   onScrubEnd,
   volume,
   onVolumeChange,
-  playButtonHintTarget,
   modeControl,
 }: PlayerControlsProps) {
   const duration = Math.max(0, rangeEnd - rangeStart);
@@ -119,7 +117,6 @@ export function PlayerControls({
       type="button"
       onClick={onTogglePlay}
       disabled={!isReady}
-      data-feature-hint={playButtonHintTarget}
       className="flex size-13 shrink-0 items-center justify-center rounded-full bg-cream text-ink transition-transform duration-150 hover:scale-105 active:scale-95 disabled:cursor-wait disabled:opacity-60"
       aria-label={isPlaying ? "Pause" : "Play"}
     >

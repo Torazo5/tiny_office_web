@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { savePlaybackDefaults } from "@/app/profile/actions";
 import { useCoveredPage } from "@/lib/site-playback";
@@ -19,11 +19,18 @@ export function PlaybackCustomizer({
   settings,
   onSettingsChange,
   isSignedIn,
+  hasAudienceCut = false,
+  hasSummary = true,
 }: {
   settings: PlaybackSettings;
   onSettingsChange: (settings: PlaybackSettings) => void;
   isSignedIn: boolean;
+  /** For playlists. The site player has its own Only songs switch instead. */
+  hasAudienceCut?: boolean;
+  /** Without it, this is one button to put beside others. */
+  hasSummary?: boolean;
 }) {
+  const dialogRef = useRef<HTMLElement>(null);
   const [open, setOpen] = useState(false);
   const [confirmDefault, setConfirmDefault] = useState(false);
   const [draft, setDraft] = useState(settings);
@@ -32,13 +39,27 @@ export function PlaybackCustomizer({
   useCoveredPage(open);
   useEffect(() => {
     if (!open) return;
+    const previousFocus = document.activeElement;
+    dialogRef.current?.focus({ preventScroll: true });
     const closeWithKey = (event: KeyboardEvent) => {
+      if (event.key === "Tab" && dialogRef.current) {
+        const controls = [...dialogRef.current.querySelectorAll<HTMLElement>("button:not(:disabled), input")];
+        const isAtEdge = !dialogRef.current.contains(document.activeElement)
+          || document.activeElement === (event.shiftKey ? controls[0] : controls.at(-1))
+          || (event.shiftKey && document.activeElement === dialogRef.current);
+        if (!isAtEdge) return;
+        event.preventDefault();
+        controls.at(event.shiftKey ? -1 : 0)?.focus();
+      }
       if (event.key !== "Escape") return;
       setOpen(false);
       setConfirmDefault(false);
     };
     document.addEventListener("keydown", closeWithKey);
-    return () => document.removeEventListener("keydown", closeWithKey);
+    return () => {
+      document.removeEventListener("keydown", closeWithKey);
+      if (previousFocus instanceof HTMLElement) previousFocus.focus({ preventScroll: true });
+    };
   }, [open]);
   const selectedPresetId = matchingPlaybackPresetId(draft);
 
@@ -71,7 +92,7 @@ export function PlaybackCustomizer({
   }
 
   return (
-    <div className="mt-3">
+    <div className={hasSummary ? "mt-3" : ""}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <button
           type="button"
@@ -86,25 +107,27 @@ export function PlaybackCustomizer({
           <SlidersHorizontal aria-hidden size={18} />
           Gaps and fades
         </button>
-        <p className="font-mono text-[15px] text-muted-foreground">
+        {hasSummary && <p className="font-mono text-[15px] text-muted-foreground">
           {secondsLabel(settings.gapSeconds)} gap · {secondsLabel(settings.fadeOutSeconds)} out · {secondsLabel(settings.fadeInSeconds)} in · built-in fades {settings.builtInFade ? "on" : "off"}
-        </p>
+        </p>}
       </div>
       {message && <p className="mt-2 text-[16px] text-success">{message}</p>}
 
       {open && (
         <div className="fixed top-0 right-(--player-bar-width) bottom-(--player-bar-height) left-0 z-70 flex items-end bg-black/70 p-3 sm:items-center sm:justify-center" role="presentation">
           <section
+            ref={dialogRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-labelledby="playback-customizer-title"
-            className="max-h-full w-full max-w-lg overflow-y-auto rounded-xl bg-card p-4 shadow-2xl sm:p-5"
+            className="max-h-full w-full max-w-lg overflow-y-auto rounded-xl bg-card p-4 shadow-2xl outline-none sm:p-5"
           >
             {confirmDefault ? (
               <div>
                 <h2 id="playback-customizer-title" className="text-[25px] leading-tight font-extrabold">Make this your default?</h2>
                 <p className="mt-2 text-[16px] leading-relaxed text-muted-foreground">
-                  These settings are already applied here. Save them to your account to start every playlist, adventure, and song-only video this way.
+                  These settings are already applied here. Save them to your account to start this way everywhere.
                 </p>
                 <div className="mt-5 flex flex-wrap justify-end gap-2">
                   <button type="button" onClick={close} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-foreground/10 px-4 text-[16px] font-semibold transition-colors hover:bg-foreground/20">
@@ -120,7 +143,7 @@ export function PlaybackCustomizer({
                 <div className="flex items-start justify-between gap-4">
                   <div>
                     <h2 id="playback-customizer-title" className="text-[25px] leading-tight font-extrabold">Customize playback</h2>
-                  <p className="mt-1 text-[15px] leading-relaxed text-muted-foreground">Built-in fades use each overlap record&apos;s validated window and override the generic fade timing when available.</p>
+                  <p className="mt-1 text-[15px] leading-relaxed text-muted-foreground">What happens between two songs.</p>
                   </div>
                   <button type="button" onClick={close} className="rounded-md px-2 py-1 text-[15px] text-muted-foreground hover:text-foreground" aria-label="Close playback customization">Close</button>
                 </div>
@@ -161,7 +184,7 @@ export function PlaybackCustomizer({
                           min="0"
                           max="10"
                           step="0.1"
-                          value={draft[key]}
+                          value={Number.isNaN(draft[key]) ? "" : draft[key]}
                           onChange={(event) => setDraft((current) => ({ ...current, [key]: event.target.valueAsNumber }))}
                           className="h-11 min-w-0 flex-1 bg-transparent text-[17px] text-foreground outline-none"
                         />
@@ -170,18 +193,18 @@ export function PlaybackCustomizer({
                     </label>
                   ))}
                 </div>
-                <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-lg bg-foreground/8 p-3">
+                {hasAudienceCut && <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-lg bg-foreground/8 p-3">
                   <input type="checkbox" checked={draft.cutAudience} onChange={(event) => setDraft((current) => ({ ...current, cutAudience: event.target.checked }))} className="mt-1 size-5 shrink-0 accent-primary" />
                   <span>
                     <span className="block text-[17px] font-semibold">Cut audience between songs</span>
                     <span className="mt-0.5 block text-[15px] leading-relaxed text-muted-foreground">Use mapped song boundaries to skip applause and spoken interludes. It applies wherever the performance has song timing.</span>
                   </span>
-                </label>
+                </label>}
                 <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-lg bg-foreground/8 p-3">
                   <input type="checkbox" checked={draft.builtInFade} onChange={(event) => setDraft((current) => ({ ...current, builtInFade: event.target.checked }))} className="mt-1 size-5 shrink-0 accent-primary" />
                   <span>
                     <span className="block text-[17px] font-semibold">Use built-in overlap fades</span>
-                    <span className="mt-0.5 block text-[15px] leading-relaxed text-muted-foreground">On by default. Uses report-provided fade timing for the 117 resolved overlap boundaries; unresolved records play without an invented fade.</span>
+                    <span className="mt-0.5 block text-[15px] leading-relaxed text-muted-foreground">Where applause overlaps the music, fade at that spot. Other songs then end without a fade.</span>
                   </span>
                 </label>
                 <div className="mt-5 flex justify-end gap-2">
