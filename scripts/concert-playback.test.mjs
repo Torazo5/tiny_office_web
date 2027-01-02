@@ -6,7 +6,8 @@ registerHooks({
   resolve: (specifier, context, next) =>
     next(specifier.startsWith("@/") ? new URL(`../${specifier.slice(2)}.ts`, import.meta.url).href : specifier, context),
 });
-const { ConcertPlayback, parseSavedPlayback } = await import("../lib/concert-playback.ts");
+const { ConcertPlayback, canMove, parseSavedPlayback, parseSavedQueue } = await import("../lib/concert-playback.ts");
+const { insertNext } = await import("../lib/playback-queue.ts");
 const { claimPlayback } = await import("../lib/active-player.ts");
 
 const song = (index, clipStart, clipEnd) => ({ index, title: `Song ${index}`, clipStart, clipEnd, confidence: 90, suspect: false });
@@ -15,16 +16,22 @@ const preferences = { onlySongs: false, autoplay: true, settings: { gapSeconds: 
 const settle = async () => { for (let index = 0; index < 10; index += 1) await Promise.resolve(); };
 
 /** A stand-in YouTube player whose clock follows the mocked one. */
-function setup(t, storage = new Map()) {
+function setup(t, storage = new Map(), chosen = {}) {
   t.mock.timers.enable({ apis: ["setInterval", "setTimeout", "Date"], now: 1_000_000 });
-  const log = { isFrozen: false, mounts: [], loads: [], advances: [], destroyed: 0, progress: [] };
+  t.mock.method(performance, "now", () => Date.now());
+  const log = { isFrozen: false, unplayable: new Set(), heard: [], mounts: [], loads: [], advances: [], destroyed: 0, progress: [] };
   let events;
   let time = 0;
   let state = 5;
   const change = (data) => { state = data; events.onStateChange({ data, target: player }); };
   const player = {
     getCurrentTime: () => time, getDuration: () => 300, getPlayerState: () => state, getVolume: () => 80, setVolume: (volume) => { log.volume = volume; },
-    loadVideoById: (id, start) => { log.loads.push([id, start]); time = start; change(1); },
+    loadVideoById: (id, start) => {
+      log.loads.push([id, start]);
+      time = start;
+      if (log.unplayable.has(id)) { state = -1; queueMicrotask(() => events.onError()); } else if (log.isFrozen) state = -1;
+      else change(1);
+    },
     playVideo: () => { if (!log.isFrozen) change(1); }, pauseVideo: () => change(2), seekTo: (seconds) => { time = seconds; }, destroy() {},
   };
   const playback = new ConcertPlayback({
@@ -37,13 +44,16 @@ function setup(t, storage = new Map()) {
     fetchNextConcert: async () => concert("next"),
     recordProgress: (videoId, seconds) => log.progress.push([videoId, Math.round(seconds)]),
     onSongStarted() {},
+    onQueueItemStarted: ({ item }) => log.heard.push(item.song === null ? item.videoId : `${item.videoId}${item.song}`),
     storage: () => ({ getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value), removeItem: (key) => storage.delete(key) }),
   });
+  if (chosen) playback.setPreferences({ ...preferences, ...chosen });
   playback.onAdvance((previous, next) => log.advances.push([previous.videoId, next.videoId]));
   return {
     playback, log, storage,
     ready: async () => { await settle(); events.onReady({ target: player }); },
     end: () => { time = 300; change(0); },
+    start: () => change(1),
     async run(seconds) {
       for (let step = 0; step < seconds * 4; step += 1) {
         if (state === 1) time += 0.25;
@@ -56,13 +66,13 @@ function setup(t, storage = new Map()) {
 
 test("a played concert outlives its page; one that was only opened does not", async (t) => {
   const { playback, log, ready, run } = setup(t);
-  playback.cue(concert("a"), 10, preferences);
+  playback.cue(concert("a"), 10);
   await ready();
   playback.leave("a");
   assert.equal(playback.getState().concert, null);
   assert.equal(log.destroyed, 1);
 
-  playback.cue(concert("a"), 10, preferences);
+  playback.cue(concert("a"), 10);
   await ready();
   playback.resume();
   await run(5);
@@ -74,12 +84,12 @@ test("a played concert outlives its page; one that was only opened does not", as
 
 test("opening another concert never replaces a started one; playing it does, in the same iframe", async (t) => {
   const { playback, log, ready } = setup(t);
-  playback.play(concert("a"), 10, preferences);
+  playback.play(concert("a"), 10);
   await ready();
   playback.pause();
-  playback.cue(concert("b"), 0, preferences);
+  playback.cue(concert("b"), 0);
   assert.equal(playback.getState().concert.videoId, "a");
-  playback.play(concert("b"), 120, preferences);
+  playback.play(concert("b"), 120);
   assert.deepEqual(log.loads, [["b", 120]]);
   assert.equal(log.mounts.length, 1);
   assert.equal(playback.getState().isPlaying, true);
@@ -87,7 +97,8 @@ test("opening another concert never replaces a started one; playing it does, in 
 
 test("only songs mode skips the talking and stays in play through the gap", async (t) => {
   const { playback, ready, run } = setup(t);
-  playback.play(concert("a"), 98, { ...preferences, onlySongs: true });
+  playback.play(concert("a"), 98);
+  playback.setPreferences({ onlySongs: true });
   await ready();
   await run(2.5);
   assert.equal(playback.getState().isPlaying, true);
@@ -97,7 +108,8 @@ test("only songs mode skips the talking and stays in play through the gap", asyn
 
 test("pausing in the gap between songs keeps it paused at the next song", async (t) => {
   const { playback, ready, run } = setup(t);
-  playback.play(concert("a"), 99, { ...preferences, onlySongs: true });
+  playback.play(concert("a"), 99);
+  playback.setPreferences({ onlySongs: true });
   await ready();
   await run(1.25);
   playback.pause();
@@ -108,7 +120,7 @@ test("pausing in the gap between songs keeps it paused at the next song", async 
 
 test("the next concert starts by itself after the countdown, unless it is cancelled", async (t) => {
   const { playback, log, ready, end, run } = setup(t);
-  playback.play(concert("a"), 290, preferences);
+  playback.play(concert("a"), 290);
   await ready();
   await run(1);
   end();
@@ -125,7 +137,7 @@ test("the next concert starts by itself after the countdown, unless it is cancel
 test("pressing play again replaces a player that stopped reacting", async (t) => {
   const { playback, log, ready, run } = setup(t);
   log.isFrozen = true;
-  playback.play(concert("a"), 50, preferences);
+  playback.play(concert("a"), 50);
   await ready();
   await run(2);
   playback.resume();
@@ -140,7 +152,7 @@ test("pressing play again replaces a player that stopped reacting", async (t) =>
 
 test("another player starting pauses this one", async (t) => {
   const { playback, ready } = setup(t);
-  playback.play(concert("a"), 10, preferences);
+  playback.play(concert("a"), 10);
   await ready();
   claimPlayback({}, () => {});
   assert.equal(playback.getState().isPlaying, false);
@@ -148,7 +160,7 @@ test("another player starting pauses this one", async (t) => {
 
 test("listening time is recorded away from the concert page", async (t) => {
   const { playback, log, ready, run } = setup(t);
-  playback.play(concert("a"), 10, preferences);
+  playback.play(concert("a"), 10);
   await ready();
   playback.leave("a");
   await run(31);
@@ -157,19 +169,19 @@ test("listening time is recorded away from the concert page", async (t) => {
 
 test("a page load brings the bar back paused at the same time; closing forgets it", async (t) => {
   const first = setup(t);
-  first.playback.play(concert("a"), 10, preferences);
+  first.playback.play(concert("a"), 10);
   await first.ready();
   await first.run(20);
   first.playback.save();
   t.mock.timers.reset();
 
-  const second = setup(t, first.storage);
+  const second = setup(t, first.storage, null);
   second.playback.hydrate();
   await second.ready();
   const state = second.playback.getState();
   assert.deepEqual([state.concert.videoId, Math.round(state.time), state.isStarted, state.isPlaying], ["a", 30, true, false]);
   second.playback.close();
-  assert.equal(second.storage.size, 0);
+  assert.equal(second.storage.has("tiny-office:player-bar"), false);
 });
 
 test("the page counts as covered until the last dialog closes", (t) => {
@@ -187,4 +199,229 @@ test("damaged saved playback is ignored", () => {
   for (const text of [null, "", "{", "{}", '{"concert":{"videoId":"a"}}', JSON.stringify({ concert: { ...concert("a"), songs: [{}] }, time: 5 })]) {
     assert.equal(parseSavedPlayback(text), null);
   }
+});
+
+const songQueue = (...keys) => ({
+  kind: "songs", position: 0, resumeAt: null,
+  items: keys.map((key) => ({ videoId: key[0], song: Number(key[1]) })),
+  concerts: Object.fromEntries(["a", "b", "c", "d"].map((id) => [id, concert(id)])),
+});
+const concertQueue = (...ids) => ({ ...songQueue(), kind: "concerts", items: ids.map((videoId) => ({ videoId, song: null })) });
+const place = ({ playback }) => {
+  const { concert: { videoId }, queue, isQueuePlaying, isPlaying, time } = playback.getState();
+  return [videoId, queue?.items[queue.position].song ?? null, isQueuePlaying, isPlaying, Math.round(time)];
+};
+
+test("a queue plays each song from its start to its end, with a gap between them", async (t) => {
+  const player = setup(t);
+  player.playback.startQueue(songQueue("a2", "b1", "c1"));
+  await player.ready();
+  assert.deepEqual(place(player), ["a", 2, true, true, 120]);
+  player.playback.seek(288);
+  await player.run(2.25);
+  assert.equal(player.log.loads.length, 0);
+  await player.run(1);
+  assert.deepEqual(player.log.loads, [["b", 10]]);
+  assert.deepEqual(player.log.heard, ["a2", "b1"]);
+  assert.deepEqual(player.log.advances, [], "the page the visitor is on does not follow a random queue");
+});
+
+test("songs fade out and in, and the volume always comes back", async (t) => {
+  const player = setup(t, undefined, { settings: { ...preferences.settings, fadeOutSeconds: 2, fadeInSeconds: 1 } });
+  player.playback.startQueue(songQueue("a1", "b1"));
+  await player.ready();
+  player.playback.seek(97);
+  await player.run(4);
+  assert.ok(player.log.volume < 80, `${player.log.volume}`);
+  await player.run(3);
+  assert.equal(place(player)[0], "b");
+  assert.equal(player.log.volume, 80);
+});
+
+test("with autoplay off a queued song stops at its end; play repeats it and next goes on", async (t) => {
+  const player = setup(t, undefined, { autoplay: false });
+  player.playback.startQueue(songQueue("a1", "b1"));
+  await player.ready();
+  player.playback.seek(99);
+  await player.run(4);
+  assert.deepEqual(place(player), ["a", 1, true, false, 100]);
+  player.playback.resume();
+  assert.deepEqual(place(player), ["a", 1, true, true, 10]);
+  player.playback.move("next");
+  assert.deepEqual(place(player), ["b", 1, true, true, 10]);
+});
+
+test("autoplay can be switched at the last moment", async (t) => {
+  const player = setup(t);
+  player.playback.startQueue(songQueue("a1", "b1"));
+  await player.ready();
+  player.playback.seek(99);
+  await player.run(1.5);
+  player.playback.setPreferences({ autoplay: false });
+  await player.run(5);
+  assert.deepEqual(place(player), ["a", 1, true, false, 100]);
+  player.playback.setPreferences({ autoplay: true });
+  player.playback.resume();
+  assert.deepEqual(place(player), ["b", 1, true, true, 10]);
+});
+
+test("pausing in the gap before the next queued song keeps it paused", async (t) => {
+  const player = setup(t);
+  player.playback.startQueue(songQueue("a1", "b1"));
+  await player.ready();
+  player.playback.seek(99);
+  await player.run(1.5);
+  player.playback.pause();
+  await player.run(5);
+  assert.deepEqual(place(player), ["a", 1, true, false, 100]);
+});
+
+test("next and previous follow the queue and stop at its ends", async (t) => {
+  const player = setup(t);
+  const { playback } = player;
+  playback.startQueue(songQueue("a1", "b2"));
+  await player.ready();
+  assert.equal(canMove(playback.getState(), "previous"), false);
+  playback.move("next");
+  assert.deepEqual(place(player), ["b", 2, true, true, 120]);
+  assert.equal(canMove(playback.getState(), "next"), false);
+  playback.move("next");
+  playback.move("previous");
+  assert.deepEqual(place(player), ["a", 1, true, true, 10]);
+});
+
+test("whole concerts follow the queue after the countdown, and the last one stops", async (t) => {
+  const player = setup(t);
+  player.playback.startQueue(concertQueue("a", "b"));
+  await player.ready();
+  await player.run(100);
+  assert.equal(place(player)[0], "a", "a whole concert does not stop after its first song");
+  player.end();
+  assert.equal(player.playback.getState().nextConcert.videoId, "b");
+  await player.run(6);
+  assert.deepEqual(place(player).slice(0, 4), ["b", null, true, true]);
+  player.end();
+  await player.run(8);
+  assert.equal(player.playback.getState().countdown, null);
+  assert.equal(place(player)[0], "b");
+});
+
+test("playing something else makes the queue wait, and it picks up where it was", async (t) => {
+  const player = setup(t);
+  const { playback } = player;
+  playback.startQueue(songQueue("a1", "b1"));
+  await player.ready();
+  await player.run(20);
+  playback.play(concert("d"), 10);
+  assert.equal(playback.getState().isQueuePlaying, false);
+  await settle();
+  assert.equal(playback.getState().nextConcert.videoId, "next", "autoplay is the usual one again");
+  playback.resumeQueue();
+  assert.deepEqual(place(player), ["a", 1, true, true, 30]);
+  playback.close();
+  assert.equal(playback.getState().queue.resumeAt, 30);
+});
+
+test("the timeline keeps the queue; picking a song on the concert page leaves it", async (t) => {
+  const player = setup(t);
+  const { playback } = player;
+  playback.startQueue(songQueue("a1", "b1"));
+  await player.ready();
+  playback.seek(125, false);
+  assert.equal(place(player)[1], 1, "not while still dragging");
+  playback.seek(130);
+  assert.deepEqual(place(player), ["a", 2, true, true, 130]);
+  assert.deepEqual(player.log.heard, ["a1", "a2"]);
+  playback.pickSong(10);
+  await player.run(100);
+  assert.deepEqual([place(player)[0], place(player)[2]], ["a", false]);
+});
+
+test("videos YouTube refuses are skipped, in the direction the visitor was going, but not endlessly", async (t) => {
+  const player = setup(t);
+  const { playback, log } = player;
+  log.unplayable.add("b");
+  playback.startQueue(songQueue("a1", "b1", "c1"));
+  await player.ready();
+  playback.move("next");
+  await settle();
+  assert.deepEqual([place(player)[0], playback.getState().problem], ["c", "skipped"]);
+  playback.move("previous");
+  await settle();
+  assert.equal(place(player)[0], "a");
+
+  ["a", "b", "c", "d"].forEach((id) => log.unplayable.add(id));
+  log.loads.length = 0;
+  playback.startQueue(songQueue("b1", "c1", "d1", "a1", "b2", "c2", "d2", "a2"));
+  await settle();
+  assert.equal(log.loads.length, 5);
+  assert.deepEqual([playback.getState().problem, playback.getState().isPlaying], ["unplayable", false]);
+});
+
+test("a loading video counts as playing for a moment, and can be paused", async (t) => {
+  const player = setup(t);
+  const { playback, log } = player;
+  playback.startQueue(songQueue("a1", "b1", "c1"));
+  await player.ready();
+  log.isFrozen = true;
+  playback.move("next");
+  assert.equal(playback.getState().isPlaying, true);
+  await player.run(5);
+  assert.equal(playback.getState().isPlaying, false);
+
+  playback.move("next");
+  playback.pause();
+  player.start();
+  assert.equal(playback.getState().isPlaying, false, "YouTube started it after all");
+  await player.run(2);
+  player.start();
+  assert.equal(playback.getState().isPlaying, true, "a later press on the video itself counts");
+});
+
+test("a refresh brings back the queue, its place and the settings", async (t) => {
+  const first = setup(t, undefined, { autoplay: false });
+  first.playback.startQueue(songQueue("a1", "b1"));
+  await first.ready();
+  first.playback.move("next");
+  await first.run(20);
+  first.playback.save();
+  t.mock.timers.reset();
+
+  const second = setup(t, first.storage, null);
+  second.playback.hydrate();
+  await second.ready();
+  assert.deepEqual(place(second), ["b", 1, true, false, 30]);
+  assert.equal(second.playback.getState().autoplay, false);
+  second.playback.move("previous");
+  assert.equal(place(second)[0], "a");
+});
+
+test("settings are shared by everything played, and account defaults never undo a choice", async (t) => {
+  const player = setup(t, undefined, null);
+  const { playback } = player;
+  const fromAccount = { ...preferences.settings, gapSeconds: 7 };
+  playback.offerSettings(fromAccount);
+  assert.equal(playback.getState().settings.gapSeconds, 7);
+  playback.setPreferences({ autoplay: false, settings: { ...fromAccount, gapSeconds: 3 } });
+  playback.offerSettings(fromAccount);
+  playback.play(concert("a"), 10);
+  playback.close();
+  playback.cue(concert("b"), 10);
+  const { autoplay, settings } = playback.getState();
+  assert.deepEqual([autoplay, settings.gapSeconds], [false, 3]);
+});
+
+test("an item played again comes right after the current one, once", () => {
+  const queue = { ...songQueue("a1", "b1", "c1", "a2"), position: 1 };
+  const { items } = insertNext(queue, { videoId: "a", song: 2 });
+  assert.deepEqual(items.map(({ videoId, song: number }) => `${videoId}${number}`), ["a1", "b1", "a2", "c1"]);
+});
+
+test("damaged saved queues are ignored", () => {
+  const queue = songQueue("a1");
+  assert.equal(parseSavedQueue(JSON.stringify(queue), null).position, 0);
+  for (const bad of [null, "{", "{}", JSON.stringify({ ...queue, items: [{}] }), JSON.stringify({ ...queue, concerts: { a: {} } }), JSON.stringify({ ...queue, items: [{ videoId: "z", song: 1 }] })]) {
+    assert.equal(parseSavedQueue(bad, null), null);
+  }
+  assert.equal(parseSavedQueue(JSON.stringify(queue), '{"position":9}'), null);
 });

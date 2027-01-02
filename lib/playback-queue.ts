@@ -1,0 +1,72 @@
+import type { PlayableConcert, PlayableSong } from "@/lib/concert-playback";
+
+/** One song (by its number in the concert), or a whole concert when `song` is null. */
+export type QueueItem = { videoId: string; song: number | null };
+
+export type PlaybackQueue = {
+  /** What was shuffled. A single item can differ, for example a concert played again between songs. */
+  kind: "songs" | "concerts";
+  items: readonly QueueItem[];
+  position: number;
+  concerts: Readonly<Record<string, PlayableConcert>>;
+  /** Where the current item picks up again after something else was played. */
+  resumeAt: number | null;
+};
+
+export type QueueTarget = { item: QueueItem; concert: PlayableConcert; song: PlayableSong | null; start: number; end: number };
+
+export function isPlayableSong(song: Pick<PlayableSong, "clipStart" | "clipEnd">) {
+  return song.clipEnd > song.clipStart;
+}
+
+export function firstSongStart(concert: Pick<PlayableConcert, "songs">) {
+  return concert.songs.find(isPlayableSong)?.clipStart ?? 0;
+}
+
+/** What an item plays, or null when its concert or song is no longer there. */
+export function queueTarget(queue: PlaybackQueue, position = queue.position): QueueTarget | null {
+  const item = queue.items[position];
+  const concert = item && queue.concerts[item.videoId];
+  if (!concert) return null;
+  if (item.song === null) return { item, concert, song: null, start: firstSongStart(concert), end: concert.duration };
+  const song = concert.songs.find((candidate) => candidate.index === item.song);
+  return song && isPlayableSong(song) ? { item, concert, song, start: song.clipStart, end: song.clipEnd } : null;
+}
+
+/** The nearest item that can play, starting at `from` and looking one way. */
+export function findPlayable(queue: PlaybackQueue, from: number, direction: 1 | -1): number | null {
+  for (let position = from; position >= 0 && position < queue.items.length; position += direction) {
+    if (queueTarget(queue, position)) return position;
+  }
+  return null;
+}
+
+export function isSameItem(a: QueueItem, b: QueueItem) {
+  return a.videoId === b.videoId && a.song === b.song;
+}
+
+/** Puts an item right after the current one, so the rest of the queue follows it. */
+export function insertNext(queue: PlaybackQueue, item: QueueItem): PlaybackQueue {
+  const next = queue.position + 1;
+  const upcoming = queue.items.slice(next).filter((candidate) => !isSameItem(candidate, item));
+  return { ...queue, items: [...queue.items.slice(0, next), item, ...upcoming] };
+}
+
+/** Moving to another song of the concert makes that song the current item. */
+export function followSeek(queue: PlaybackQueue, time: number): PlaybackQueue {
+  const target = queueTarget(queue);
+  if (!target?.song || (time >= target.start && time < target.end)) return queue;
+  const song = target.concert.songs.find((candidate) => isPlayableSong(candidate) && candidate.clipEnd > time);
+  if (!song || song.index === target.song.index) return queue;
+  const items = [...queue.items];
+  items[queue.position] = { videoId: target.item.videoId, song: song.index };
+  return { ...queue, items };
+}
+
+export function replaceConcert(queue: PlaybackQueue, concert: PlayableConcert): PlaybackQueue {
+  const current = queue.concerts[concert.videoId];
+  if (!current) return queue;
+  const times = ({ songs }: PlayableConcert) => JSON.stringify(songs.map(({ index, title, clipStart, clipEnd }) => [index, title, clipStart, clipEnd]));
+  if (times(current) === times(concert)) return queue;
+  return { ...queue, concerts: { ...queue.concerts, [concert.videoId]: concert } };
+}

@@ -6,10 +6,9 @@ import { usePathname, useRouter } from "next/navigation";
 import { Pause, Play, SkipBack, SkipForward, X } from "lucide-react";
 import { PlayerTimeline } from "@/components/player-timeline";
 import { YouTubeThumbnail } from "@/components/youtube-thumbnail";
-import type { PlayableConcert } from "@/lib/concert-playback";
+import { canMove, playingTarget, type PlayableConcert } from "@/lib/concert-playback";
 import { formatTime } from "@/lib/format";
 import { concertPlayback, useConcertPlayback } from "@/lib/site-playback";
-import { findSongNavigationTarget } from "@/lib/song-navigation";
 
 /** Room the bar needs on a concert page, where the video is not in it. */
 const SLIM_BAR_HEIGHT = 130;
@@ -59,11 +58,11 @@ function useVideoPlacement(): Placement {
   return placement;
 }
 
-/** When autoplay moves on, the finished concert's own page follows it. Other pages stay put. */
+/** When autoplay moves on, the finished concert's own page follows it. Other pages stay put, and a random queue never moves the visitor. */
 function useFollowAutoplay() {
   const router = useRouter();
   const pathname = usePathname();
-  const nextVideoId = useConcertPlayback((state) => state.nextConcert?.videoId ?? null);
+  const nextVideoId = useConcertPlayback((state) => state.isQueuePlaying ? null : state.nextConcert?.videoId ?? null);
   const isOnConcertPage = useConcertPlayback((state) => state.concert !== null && pathname === `/video/${state.concert.videoId}`);
 
   useEffect(() => {
@@ -129,7 +128,9 @@ function NowPlaying({ concert, video }: { concert: PlayableConcert; video: "page
   const time = useConcertPlayback((state) => Math.floor(state.time));
   const countdown = useConcertPlayback((state) => state.countdown);
   const nextArtist = useConcertPlayback((state) => state.nextConcert?.artist);
-  const song = concert.songs.find((item) => time >= Math.floor(item.clipStart) && time < item.clipEnd);
+  const queuedSong = useConcertPlayback((state) => playingTarget(state)?.song ?? null);
+  const hasFailed = useConcertPlayback((state) => state.problem === "unplayable");
+  const song = queuedSong ?? concert.songs.find((item) => time >= Math.floor(item.clipStart) && time < item.clipEnd);
   const textClass = `text-[14.5px] leading-tight font-semibold md:text-[18px] ${video === "page" ? "truncate md:text-[15px]" : "md:truncate short:truncate short:text-[14.5px]"}`;
 
   if (countdown !== null) {
@@ -142,6 +143,7 @@ function NowPlaying({ concert, video }: { concert: PlayableConcert; video: "page
       </p>
     );
   }
+  if (hasFailed) return <p role="status" className={textClass}>YouTube cannot play this video here.</p>;
   return (
     <p className={`${textClass} font-mono`}>
       {song ? (
@@ -162,13 +164,16 @@ function NowPlaying({ concert, video }: { concert: PlayableConcert; video: "page
 
 const roundButtonClass = "flex size-10 shrink-0 items-center justify-center rounded-full transition-[background-color,transform] duration-150 hover:bg-foreground/15 active:scale-90 disabled:opacity-35 disabled:hover:bg-transparent md:size-11 short:size-10";
 
-function Controls({ concert, video }: { concert: PlayableConcert; video: "page" | "bar" }) {
+function Controls({ video }: { video: "page" | "bar" }) {
   const isPlaying = useConcertPlayback((state) => state.isPlaying);
-  const previousStart = useConcertPlayback((state) => findSongNavigationTarget(concert.songs, state.time, "previous"));
-  const nextStart = useConcertPlayback((state) => findSongNavigationTarget(concert.songs, state.time, "next"));
+  const hasPrevious = useConcertPlayback((state) => canMove(state, "previous"));
+  const hasNext = useConcertPlayback((state) => canMove(state, "next"));
+  const isConcertQueued = useConcertPlayback((state) => playingTarget(state)?.item.song === null);
+  const autoplay = useConcertPlayback((state) => state.autoplay);
+  const unit = isConcertQueued ? "concert" : "song";
   return (
     <div className={`flex items-center [grid-area:controls] md:gap-1.5 md:pr-4 short:justify-center short:gap-2 short:p-0 ${video === "bar" ? "self-end md:self-center" : ""}`}>
-      <button type="button" onClick={() => previousStart !== null && concertPlayback.seek(previousStart)} disabled={previousStart === null} aria-label="Previous song" title="Previous song" className={roundButtonClass}>
+      <button type="button" onClick={() => concertPlayback.move("previous")} disabled={!hasPrevious} aria-label={`Previous ${unit}`} title={`Previous ${unit}`} className={`${roundButtonClass} ${video === "bar" ? "max-[359px]:hidden" : ""}`}>
         <SkipBack aria-hidden size={20} className="fill-current" />
       </button>
       <button
@@ -179,8 +184,23 @@ function Controls({ concert, video }: { concert: PlayableConcert; video: "page" 
       >
         {isPlaying ? <Pause aria-hidden size={22} className="fill-current" /> : <Play aria-hidden size={22} className="ml-0.5 fill-current" />}
       </button>
-      <button type="button" onClick={() => nextStart !== null && concertPlayback.seek(nextStart)} disabled={nextStart === null} aria-label="Next song" title="Next song" className={roundButtonClass}>
+      <button type="button" onClick={() => concertPlayback.move("next")} disabled={!hasNext} aria-label={`Next ${unit}`} title={`Next ${unit}`} className={roundButtonClass}>
         <SkipForward aria-hidden size={20} className="fill-current" />
+      </button>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={autoplay}
+        aria-label="Autoplay"
+        title={`Autoplay is ${autoplay ? "on" : "off"}`}
+        onClick={() => concertPlayback.setPreferences({ autoplay: !autoplay })}
+        className={`${roundButtonClass} ${video === "bar" ? "max-md:absolute max-md:top-1.5 max-md:left-[calc(var(--bar-video-width)+2*var(--bar-pad))] short:static" : "max-md:hidden"}`}
+      >
+        <span aria-hidden className={`relative h-[18px] w-[34px] rounded-full transition-colors duration-150 ${autoplay ? "bg-primary" : "bg-foreground/35"}`}>
+          <span className={`absolute -top-px left-0 flex size-5 items-center justify-center rounded-full bg-foreground text-background transition-transform duration-150 ${autoplay ? "translate-x-[14px]" : ""}`}>
+            {autoplay ? <Play size={10} className="ml-px fill-current" /> : <Pause size={10} className="fill-current" />}
+          </span>
+        </span>
       </button>
       <button
         type="button"
@@ -242,7 +262,7 @@ function Bar({ concert, video, arrives = false, isLeaving = false }: {
           : <NowPlaying concert={concert} video={video} />}
       </div>
 
-      <Controls concert={concert} video={video} />
+      <Controls video={video} />
       <PlayerTimeline concert={concert} onPreview={setPreview} />
     </section>
   );

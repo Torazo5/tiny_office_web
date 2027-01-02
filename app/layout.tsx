@@ -15,9 +15,10 @@ const bricolage = Bricolage_Grotesque({
 /**
  * After a refresh the player bar comes back. Making room for it before the
  * first paint keeps the page from jumping when it does. A concert page decides
- * for itself, because there the video can be on the page.
+ * for itself, because there the video can be on the page. So can random pick's,
+ * which also hides its start screen until the queue is back.
  */
-const MAKE_ROOM_FOR_PLAYER = `try{if(sessionStorage.getItem("${PLAYER_BAR_STORAGE_KEY}")&&!location.pathname.startsWith("/video/"))document.documentElement.dataset.bar="video"}catch{}`;
+const MAKE_ROOM_FOR_PLAYER = `try{const s=sessionStorage.getItem("${PLAYER_BAR_STORAGE_KEY}"),d=document.documentElement.dataset,q=s&&location.pathname==="/random-pick"&&JSON.parse(s).isQueuePlaying;if(q)d.queue="";if(s&&!location.pathname.startsWith("/video/"))d.bar=q?"slim":"video"}catch{}`;
 
 export const metadata: Metadata = {
   metadataBase: getSiteUrl(),

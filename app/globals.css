@@ -285,6 +285,11 @@
   display: block;
 }
 
+/* Random pick after a refresh: its queue is about to come back, so the start screen is not shown first. */
+:root[data-queue] .random-pick-waiting {
+  visibility: hidden;
+}
+
 .player-bar {
   display: grid;
   gap: var(--bar-pad);

@@ -5,7 +5,6 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { PlayerControls } from "@/components/player-controls";
 import { PlaybackCustomizer } from "@/components/playback-customizer";
-import { SongHeartButton } from "@/components/song-heart-button";
 import { DEFAULT_PLAYBACK_SETTINGS, type PlaybackSettings } from "@/lib/playback-settings";
 import { findSongNavigationTarget, type SongNavigationDirection } from "@/lib/song-navigation";
 import type { PlaylistTrack, PlaylistType } from "@/lib/types";
@@ -50,32 +49,15 @@ export function PlaylistPlayer({
   playlistType,
   selectedIndex,
   onSelectionConsumed,
-  onlySongMode = playlistType === "videos",
   initialPlaybackSettings = DEFAULT_PLAYBACK_SETTINGS,
   isSignedIn = false,
-  onCurrentTrackChange,
-  onTrackPlay,
-  playButtonHintTarget,
-  sidebarHeader,
-  initialHeartedSongKeys = [],
-  songHeartReturnPath,
-  placeName = "queue",
 }: {
   tracks: PlaylistTrack[];
   playlistType: PlaylistType;
   selectedIndex: number | null;
   onSelectionConsumed: () => void;
-  onlySongMode?: boolean;
   initialPlaybackSettings?: PlaybackSettings;
   isSignedIn?: boolean;
-  onCurrentTrackChange?: (track: PlaylistTrack) => void;
-  onTrackPlay?: (track: PlaylistTrack) => void;
-  playButtonHintTarget?: string;
-  sidebarHeader?: React.ReactNode;
-  initialHeartedSongKeys?: string[];
-  songHeartReturnPath?: string;
-  /** Where to remember the current track. A new queue needs a new name to start from its beginning. */
-  placeName?: string;
 }) {
   const playerHostRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YouTubePlayer | null>(null);
@@ -103,7 +85,6 @@ export function PlaylistPlayer({
   const beginGapBeforeNextRef = useRef<() => void>(() => undefined);
   const transitionWithinVideoRef = useRef<(nextSongStart: number, fadeWindow?: FadeWindow | null, fallbackFadeSeconds?: number) => void>(() => undefined);
   const stopForOtherPlayerRef = useRef<() => void>(() => undefined);
-  const onTrackPlayRef = useRef(onTrackPlay);
   const [isPlayerReady, setIsPlayerReady] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [currentTime, setCurrentTime] = useState(tracks[0]?.clipStart ?? 0);
@@ -514,10 +495,6 @@ export function PlaylistPlayer({
   });
 
   useEffect(() => {
-    onTrackPlayRef.current = onTrackPlay;
-  }, [onTrackPlay]);
-
-  useEffect(() => {
     if (currentIndexRef.current >= tracks.length) {
       const nextIndex = Math.max(0, tracks.length - 1);
       currentIndexRef.current = nextIndex;
@@ -548,7 +525,7 @@ export function PlaylistPlayer({
   // Must stay above the effect that creates the player, which starts from here.
   useEffect(() => {
     openedRef.current ??= (() => {
-      const place = openPagePlace(placeName);
+      const place = openPagePlace("queue");
       return { place, saved: restoreQueuePlace(place.read(), tracksRef.current) };
     })();
     const { place, saved } = openedRef.current;
@@ -577,7 +554,7 @@ export function PlaylistPlayer({
       window.removeEventListener("pagehide", save);
       save();
     };
-  }, [placeName]);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -613,8 +590,6 @@ export function PlaylistPlayer({
             setPlayerState(event.data);
             if (event.data === PLAYER_PLAYING) {
               claimPlayback(playerRef, () => stopForOtherPlayerRef.current());
-              const track = tracksRef.current[currentIndexRef.current];
-              if (track) onTrackPlayRef.current?.(track);
             }
             if (event.data === PLAYER_ENDED) {
               if (isFadingRef.current) return;
@@ -652,11 +627,6 @@ export function PlaylistPlayer({
   }, [isPlayerReady, onSelectionConsumed, selectedIndex]);
 
   useEffect(() => {
-    const track = tracks[currentIndex];
-    if (track) onCurrentTrackChange?.(track);
-  }, [currentIndex, onCurrentTrackChange, tracks]);
-
-  useEffect(() => {
     if (!isPlayerReady || playerState !== PLAYER_PLAYING) return;
 
     const intervalId = window.setInterval(() => {
@@ -691,9 +661,6 @@ export function PlaylistPlayer({
         }
         return;
       }
-
-      const shouldCutAudience = onlySongMode || playbackSettingsRef.current.cutAudience;
-      if (!shouldCutAudience) return;
 
       const playableClips = track.songClips.filter((clip) => clip.clipEnd > clip.clipStart);
       const currentClipIndex = playableClips.findIndex(
@@ -752,7 +719,7 @@ export function PlaylistPlayer({
     }, 250);
 
     return () => window.clearInterval(intervalId);
-  }, [isPlayerReady, onlySongMode, playerState, playlistType]);
+  }, [isPlayerReady, playerState, playlistType]);
 
   if (tracks.length === 0) return null;
 
@@ -819,21 +786,20 @@ export function PlaylistPlayer({
               const player = getPlayer();
               if (player) setPlayerVolume(player, nextVolume);
             }}
-            playButtonHintTarget={playButtonHintTarget}
           />
 
           <PlaybackCustomizer
             settings={playbackSettings}
             onSettingsChange={setPlaybackSettings}
             isSignedIn={isSignedIn}
+            hasAudienceCut
           />
         </div>
 
         <div className="space-y-4">
-          {sidebarHeader}
           <div>
             <p className="font-mono text-[16px] font-semibold text-muted-foreground">
-              {isBuffering ? "Loading…" : `${currentIndex + 1} of ${tracks.length}`} · {playlistType === "songs" ? "Songs" : onlySongMode ? "Whole concerts, songs only" : "Whole concerts"}
+              {isBuffering ? "Loading…" : `${currentIndex + 1} of ${tracks.length}`} · {playlistType === "songs" ? "Songs" : "Whole concerts, songs only"}
             </p>
             <h2 className="mt-2 text-[32px] leading-none font-extrabold tracking-[-0.045em] [overflow-wrap:anywhere] sm:text-[40px]">{currentTrack.title}</h2>
             {currentTrack.artist !== currentTrack.title && <p className="mt-2 text-[20px] font-semibold">{currentTrack.artist}</p>}
@@ -845,17 +811,6 @@ export function PlaylistPlayer({
               Concert page <ArrowRight aria-hidden size={18} />
             </Link>
           </div>
-          {currentTrack.songIndex !== null && songHeartReturnPath && (
-            <SongHeartButton
-              key={`${currentTrack.performanceVideoId}:${currentTrack.songIndex}`}
-              performanceVideoId={currentTrack.performanceVideoId}
-              songIndex={currentTrack.songIndex}
-              initialHearted={initialHeartedSongKeys.includes(`${currentTrack.performanceVideoId}:${currentTrack.songIndex}`)}
-              initialHeartCount={currentTrack.heartCount}
-              isSignedIn={isSignedIn}
-              returnPath={songHeartReturnPath}
-            />
-          )}
         </div>
       </div>
     </section>

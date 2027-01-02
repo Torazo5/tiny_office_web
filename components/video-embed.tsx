@@ -5,6 +5,7 @@ import { Music2, Play } from "lucide-react";
 import { PlayerControls } from "@/components/player-controls";
 import { PlaybackCustomizer } from "@/components/playback-customizer";
 import { usePlayer } from "@/components/player-context";
+import { playingTarget } from "@/lib/concert-playback";
 import { RecordPicture } from "@/components/record-picture";
 import { standRecord } from "@/lib/record-flight";
 import { concertPlayback, useConcertPlayback } from "@/lib/site-playback";
@@ -29,6 +30,8 @@ export function VideoEmbed({ hasFavourites }: {
   const isReady = useConcertPlayback((state) => isCurrent ? state.isReady : isOpen);
   const volume = useConcertPlayback((state) => state.volume);
   const countdown = useConcertPlayback((state) => isCurrent ? state.countdown : null);
+  const queued = useConcertPlayback((state) => isCurrent ? playingTarget(state)?.item ?? null : null);
+  const hasFailed = useConcertPlayback((state) => isCurrent && state.problem === "unplayable");
   const safeDuration = Math.max(0, concert.duration);
 
   // The record's picture lands here, coming from the crate, and leaves from here.
@@ -42,7 +45,7 @@ export function VideoEmbed({ hasFavourites }: {
 
   return (
     <div>
-      <div className="relative aspect-video min-h-[200px] overflow-hidden rounded-[10px] bg-black max-sm:-mx-4 max-sm:rounded-none">
+      <div className="relative aspect-video min-h-[200px] overflow-hidden rounded-[10px] bg-black max-sm:-mx-4 max-sm:max-w-[100vw] max-sm:rounded-none">
         {/* Under the video, so there is a picture while YouTube loads. */}
         {!(isOpen && !isCurrent) && <RecordPicture videoId={concert.videoId} />}
         <div ref={slotRef} className="absolute inset-0 h-full w-full" />
@@ -87,7 +90,7 @@ export function VideoEmbed({ hasFavourites }: {
               aria-pressed={autoplayEnabled}
               onClick={() => setPreferences({ autoplay: !autoplayEnabled })}
               className={`${switchClass} ${autoplayEnabled ? switchOnClass : switchOffClass}`}
-              title={autoplayEnabled ? "Turn off autoplay after this concert" : "Turn on autoplay after this concert"}
+              title={autoplayEnabled ? "Turn off autoplay" : "Turn on autoplay"}
             >
               <Play aria-hidden size={17} className="fill-current" />
               Autoplay
@@ -104,7 +107,13 @@ export function VideoEmbed({ hasFavourites }: {
               Cancel
             </button>
           </>
-        ) : autoplayEnabled
+        ) : hasFailed
+          ? "YouTube cannot play this video here."
+          : autoplayEnabled && queued
+          ? `Random pick goes on after this ${queued.song === null ? "concert" : "song"}.`
+          : queued && queued.song !== null
+          ? "Playback stops when this song ends."
+          : autoplayEnabled
           ? `When this concert ends, ${isSignedIn && hasFavourites ? "one of your most-played concerts" : "another concert"} starts${onlySongMode ? " in Only songs mode" : ""}.`
           : "Playback stops when this concert ends."}
       </p>

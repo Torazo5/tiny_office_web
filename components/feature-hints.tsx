@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePlayer } from "@/components/player-context";
 import { useCoveredPage } from "@/lib/site-playback";
 
@@ -51,32 +51,6 @@ const TIMELINE_STEPS: HintStep[] = [
   },
 ];
 
-const ADVENTURE_SETUP_STEPS: HintStep[] = [
-  {
-    target: "adventure-options",
-    title: "Choose your kind of discovery",
-    detail: "Pick individual songs for quick surprises, or full videos for a whole performance at a time.",
-  },
-  {
-    target: "adventure-start",
-    title: "Start a fresh queue",
-    detail: "This creates a new shuffled run. Nothing is permanent, so you can change it up whenever you want.",
-  },
-];
-
-const ADVENTURE_PLAY_STEPS: HintStep[] = [
-  {
-    target: "adventure-play",
-    title: "Your first pick is ready",
-    detail: "Press play to start listening. The queue will keep the next pick ready for you.",
-  },
-  {
-    target: "playback-settings",
-    title: "Set the handoff between songs",
-    detail: "Customize the gap and fades here whenever you want to tune the queue—or give each song a little breathing room.",
-  },
-];
-
 /** The tallest tip, in pixels. */
 const CARD_HEIGHT = 264;
 
@@ -106,7 +80,8 @@ function GuidedHints({
 }: {
   storageKey: string;
   steps: HintStep[];
-  beforeStepChange?: (nextStep: number) => void;
+  /** The step that comes next, or null when the tips end. */
+  beforeStepChange?: (nextStep: number | null) => void;
 }) {
   const complete = useSyncExternalStore(
     subscribe,
@@ -166,6 +141,7 @@ function GuidedHints({
   if (complete || !step || !targetRect) return null;
 
   function finish() {
+    beforeStepChange?.(null);
     try {
       window.localStorage.setItem(storageKey, "complete");
       window.dispatchEvent(new Event("tiny-office:feature-hints"));
@@ -230,7 +206,9 @@ function GuidedHints({
 }
 
 export function VideoFeatureHints() {
-  const { setOnlySongMode } = usePlayer();
+  const { preferences, setOnlySongMode } = usePlayer();
+  /** Only songs as it was before the tips switched it on. */
+  const wasOnRef = useRef<boolean | null>(null);
 
   return (
     <GuidedHints
@@ -239,7 +217,14 @@ export function VideoFeatureHints() {
       beforeStepChange={(nextStep) => {
         // Playback settings live behind only-song mode, so reveal them as the
         // visitor explicitly advances to that note instead of leaving a dead target.
-        if (nextStep === 2) setOnlySongMode(true);
+        // It is a setting for the whole site, so it is put back afterwards.
+        if (nextStep === 2) {
+          wasOnRef.current = preferences.onlySongs;
+          setOnlySongMode(true);
+        } else if (wasOnRef.current !== null) {
+          setOnlySongMode(wasOnRef.current);
+          wasOnRef.current = null;
+        }
       }}
     />
   );
@@ -247,12 +232,4 @@ export function VideoFeatureHints() {
 
 export function TimelineFeatureHints() {
   return <GuidedHints storageKey="tiny-office:feature-hints:timeline" steps={TIMELINE_STEPS} />;
-}
-
-export function AdventureSetupFeatureHints() {
-  return <GuidedHints storageKey="tiny-office:feature-hints:adventure-setup" steps={ADVENTURE_SETUP_STEPS} />;
-}
-
-export function AdventurePlayFeatureHints() {
-  return <GuidedHints storageKey="tiny-office:feature-hints:adventure-play-spotlight-v2" steps={ADVENTURE_PLAY_STEPS} />;
 }

@@ -915,3 +915,21 @@ tokens, personal data, or full environment-variable values.
   WSL2 or another Linux Node.js runtime.
 - **Verification:** `git diff --check` passed; the build did not reach the
   application compilation phase in this shell.
+
+### 2027-01-02 — Random pick ignored the site's player and autoplay
+
+- **Symptom and impact:** On Random pick, autoplay could not be changed and the
+  switch elsewhere had no effect. The player bar did not show its songs, and the
+  music stopped on leaving the page.
+- **Root cause / evidence:** The page played through the playlist player, which
+  creates its own YouTube player with its own settings. Each concert page also
+  kept its own copy of autoplay and Only songs.
+- **Systems and files:** `lib/concert-playback.ts`, `lib/playback-queue.ts`,
+  `components/random-pick.tsx`, `components/player-context.tsx`,
+  `components/player-bar.tsx`.
+- **Resolution / next action:** The site player now plays the random queue and
+  holds the only copy of the settings. The rules are in `docs/keep-playing.md`.
+  Playlists still use their own player.
+- **Verification:** Lint, types, tests and production build passed. Checked with
+  real YouTube playback at desktop and phone sizes, and signed in with pretend
+  data.
