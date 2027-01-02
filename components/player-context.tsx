@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import type { PlayableConcert, PlaybackPreferences, PlaybackState } from "@/lib/concert-playback";
+import { playingTarget, type PlayableConcert, type PlaybackPreferences, type PlaybackState } from "@/lib/concert-playback";
 import { isReloadedDocument, openPagePlace, type PagePlace } from "@/lib/page-memory";
 import { parseConcertPlace, type ConcertPlace } from "@/lib/playback-place";
 import { firstSongStart } from "@/lib/playback-queue";
@@ -127,7 +127,12 @@ export function PlayerProvider({
   const onlySongs = useConcertPlayback((state) => state.onlySongs);
   const autoplay = useConcertPlayback((state) => state.autoplay);
   const settings = useConcertPlayback((state) => state.settings);
-  const activeSongIndex = useConcertPlayback((state) => songIndexAt(concert, isCurrent ? state.time : startTime));
+  const activeSongIndex = useConcertPlayback((state) => {
+    const queuedSong = isCurrent && playingTarget(state)?.song;
+    // The queue knows its song. This page can already have newer times for it.
+    if (queuedSong) return state.isBetweenSongs ? null : queuedSong.index;
+    return songIndexAt(concert, isCurrent ? state.time : startTime);
+  });
   const preferences = useMemo(() => ({ onlySongs, autoplay, settings }), [autoplay, onlySongs, settings]);
 
   const setPreferences = useCallback((change: Partial<PlaybackPreferences>) => concertPlayback.setPreferences(change), []);

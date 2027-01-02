@@ -59,10 +59,10 @@ Random pick gives the site player a shuffled queue of songs or whole concerts:
 - **Moving on the bar's timeline keeps the queue:** it goes on after the song you
   moved to. Talk plays as talk, and the song after it joins when it starts.
 - **Only songs switched off while it skips the talk** plays that talk after all.
-- **New song times for a concert** count at once. A song they leave out still
-  plays to its end. The current song stays the current song: a place in it that
-  is outside its new times moves to its start. A place in the talk stays there.
-  Concerts outside a queue keep their point in the video.
+- **New song times for a concert** wait while a song of it is current in the
+  queue, playing or paused: that song keeps the times it started with, and the
+  next one uses the new times. Everywhere else they count at once. In a waiting
+  queue, a place outside the song's new times moves to its start.
 - **Something played again** from "Recently played" comes next, and the rest follows.
 - **Videos YouTube refuses are skipped**, also with autoplay off. After five in a
   row it stops and says so.

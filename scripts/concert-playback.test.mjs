@@ -573,12 +573,8 @@ test("a waiting queue keeps its song and its talk when the song times change", a
   }
 });
 
-test("a paused queued song keeps playing that song when its times change, also after a refresh", async (t) => {
-  for (const [time, update, expected] of [
-    [122, recut([10, 124], [125, 290]), 125],
-    [280, recut([10, 50], [60, 200]), 60],
-    [150, recut([10, 124], [125, 290]), 150],
-  ]) {
+test("the current queued song keeps the times it started with, also after a refresh", async (t) => {
+  for (const [name, time, played] of [["in the song", 122, ["a", 2, 125]], ["in the talk before it", 112, ["a", 2, 122]]]) {
     for (const isReloaded of [false, true]) {
       let player = setup(t);
       player.playback.startQueue(songQueue("a2", "b1"));
@@ -593,47 +589,71 @@ test("a paused queued song keeps playing that song when its times change, also a
         player.playback.hydrate();
         await player.ready();
       }
-      player.playback.updateConcert(update);
-      assert.deepEqual(place(player), ["a", 2, true, false, expected]);
+      player.playback.updateConcert(recut([10, 124], [125, 290]));
+      assert.deepEqual(place(player), ["a", 2, true, false, time]);
       player.playback.resume();
-      await player.run(3);
-      assert.deepEqual(place(player), ["a", 2, true, true, expected + 3]);
+      await player.run(time === 112 ? 10 : 3);
+      const [videoId, index, , , now] = place(player);
+      assert.deepEqual([name, isReloaded, videoId, index, now], [name, isReloaded, ...played]);
+      assert.equal(player.playback.getState().isBetweenSongs, false);
       t.mock.timers.reset();
       t.mock.restoreAll();
     }
   }
 });
 
-test("new times for the song that is playing: it starts at its new start, or ends at its new end", async (t) => {
-  for (const [update, expected] of [
-    [recut([10, 150], [180, 290]), ["a", 2, true, true, 182]],
-    [recut([10, 90], [115, 290]), ["a", 2, true, true, 132]],
-    [recut([10, 50], [60, 125]), ["b", 1, true, true, 11]],
+test("new times count from the next song on, whenever they arrive", async (t) => {
+  for (const [name, wait, concertId, update, expected] of [
+    ["same concert, while playing", 2, "a", recut([10, 130], [145, 290]), 145],
+    ["same concert, in the gap", 11, "a", recut([10, 130], [145, 290]), 145],
+    ["other concert, in the gap", 11, "b", { ...concert("b"), songs: [song(1, 30, 100)] }, 30],
   ]) {
-    const player = setup(t);
-    player.playback.startQueue(songQueue("a2", "b1"));
+    const player = setup(t, undefined, { settings: { ...preferences.settings, gapSeconds: 4 } });
+    player.playback.startQueue(songQueue("a1", concertId === "a" ? "a2" : "b1"));
     await player.ready();
-    await player.run(10);
+    player.playback.seek(90);
+    await player.run(wait);
     player.playback.updateConcert(update);
-    await player.run(2);
-    assert.deepEqual(place(player), expected);
+    await player.run(15 - wait);
+    const [videoId, , , isPlaying, time] = place(player);
+    assert.deepEqual([name, videoId, isPlaying, time], [name, concertId, true, expected + 1]);
     t.mock.timers.reset();
     t.mock.restoreAll();
   }
 });
 
-test("a finished queued song starts over at its new times", async (t) => {
-  const first = setup(t, undefined, { autoplay: false });
-  first.playback.startQueue(songQueue("a2", "b1"));
-  await first.ready();
-  first.playback.seek(288);
-  await first.run(4);
-  first.playback.updateConcert(recut([10, 100], [130, 296]));
-  first.playback.save();
-  t.mock.timers.reset();
-  const second = setup(t, first.storage, null);
-  second.playback.hydrate();
-  assert.deepEqual(place(second), ["a", 2, true, false, 130]);
+test("new times during a fade leave the song its old end", async (t) => {
+  const player = setup(t, undefined, { settings: { ...preferences.settings, fadeOutSeconds: 4 } });
+  player.playback.startQueue(songQueue("a2", "a1"));
+  await player.ready();
+  player.playback.seek(287);
+  await player.run(1);
+  player.playback.updateConcert(recut([20, 100], [120, 299]));
+  await player.run(4);
+  assert.deepEqual(place(player).slice(0, 4), ["a", 1, true, true]);
+  assert.ok(player.playback.getState().time >= 20);
+  assert.equal(player.playback.getState().concert.songs[1].clipEnd, 299);
+});
+
+test("new times wait for the current song, then reach the concert and the waiting queue", async (t) => {
+  const player = setup(t);
+  player.playback.startQueue(songQueue("a2", "b1"));
+  await player.ready();
+  const update = recut([10, 124], [125, 290]);
+  player.playback.updateConcert(update);
+  assert.equal(player.playback.getState().concert.songs[1].clipStart, 120);
+  player.playback.pickSong(125);
+  const { concert: shown, queue, isQueuePlaying } = player.playback.getState();
+  assert.deepEqual([shown, queue.concerts.a, isQueuePlaying], [update, update, false]);
+});
+
+test("new times count at once for a whole concert", async (t) => {
+  const player = setup(t);
+  player.playback.startQueue(concertQueue("a", "b"));
+  await player.ready();
+  const update = recut([10, 90], [145, 290]);
+  player.playback.updateConcert(update);
+  assert.equal(player.playback.getState().concert, update);
 });
 
 test("a concert outside a queue, left at its very end, starts over after a refresh", async (t) => {
