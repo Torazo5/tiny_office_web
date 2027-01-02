@@ -4,6 +4,7 @@ import { memo, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState
 import { GENRES, sleeveAt, songCount, type Crate } from "@/lib/crate";
 import { CrateMotion, IN_FRONT, poseAt, SLOT_COUNT } from "@/lib/crate-motion";
 import { prefersStillness, recordPicture, type Box } from "@/lib/record-flight";
+import { isMissingPicture, loadSharpPicture, needsSharpPicture } from "@/lib/sharp-picture";
 import { concertPlayback } from "@/lib/site-playback";
 
 const DRAG_START_PX = 7;
@@ -15,6 +16,8 @@ const WHEEL_PACE_MS = 170;
 /** Pictures are fetched this many records ahead, and decoded before they are seen. */
 const READY_BEHIND = 7;
 const READY_BEFORE_TOUCH = 3;
+/** Once the crate is still this long, the front record and its neighbours get the large picture. */
+const SHARPEN_AFTER_MS = 120;
 
 export type CrateHandle = {
   goTo: (index: number, isInstant?: boolean) => void;
@@ -200,6 +203,7 @@ function createEngine({ stage, stack, gapProbe, index: startIndex, isHidden: sta
   let isHidden = startsHidden;
   let readyBehind = READY_BEFORE_TOUCH;
   let front = startIndex;
+  let sharpenTimer = 0;
   let size = { gap: 30, names: 6, width: 0, height: 0, stageHeight: 0, windowWidth: 0, windowHeight: 0 };
   /** Eases the spacing when the crate is resized, from the old values to the new. */
   let spacing: { gap: number; names: number; at: number } | null = null;
@@ -216,12 +220,35 @@ function createEngine({ stage, stack, gapProbe, index: startIndex, isHidden: sta
     image.fetchPriority = "auto";
     image.src = recordPicture(videoId, "sddefault");
     const show = () => { if (slot.imageFor === videoId) image.dataset.ready = "true"; };
-    image.decode().then(show, () => {
+    const showSmaller = () => {
       if (slot.imageFor !== videoId) return;
-      // A few concerts have no large picture.
+      // A few concerts have no picture this size.
       image.src = recordPicture(videoId, "hqdefault");
       image.decode().then(show, () => undefined);
-    });
+    };
+    image.decode().then(() => (isMissingPicture(image) ? showSmaller() : show()), showSmaller);
+  }
+
+  /** Flipping uses the lighter pictures. The large ones come when the crate is still. */
+  function sharpen() {
+    if (isHidden || frame) return;
+    const center = Math.round(motion.target);
+    for (const p of [center, center + 1, center - 1]) {
+      const slot = slotAt(p);
+      const videoId = slot.imageFor;
+      if (!videoId || !needsSharpPicture(slot.image.offsetWidth)) continue;
+      void loadSharpPicture(videoId).then((url) => {
+        // Decoding can take a frame, so never while the crate moves; it asks again when it stops.
+        if (!url || frame || slot.imageFor !== videoId || slot.image.src === url) return;
+        slot.image.src = url;
+        slot.image.decode().then(() => { if (slot.imageFor === videoId) slot.image.dataset.ready = "true"; }, () => undefined);
+      });
+    }
+  }
+
+  function sharpenSoon() {
+    window.clearTimeout(sharpenTimer);
+    sharpenTimer = window.setTimeout(sharpen, SHARPEN_AFTER_MS);
   }
 
   function fill(slot: Slot, index: number, isForced = false) {
@@ -254,6 +281,7 @@ function createEngine({ stage, stack, gapProbe, index: startIndex, isHidden: sta
       const record = slot.index === null ? undefined : crate().recordAt(slot.index);
       if (record) loadPicture(slot, record.videoId);
     }
+    if (!frame) sharpenSoon();
   }
 
   /* ---- drawing ---- */
@@ -296,6 +324,7 @@ function createEngine({ stage, stack, gapProbe, index: startIndex, isHidden: sta
     draw();
     loadPictures();
     frame = isMoving || spacing ? requestAnimationFrame(tick) : 0;
+    if (!frame) sharpenSoon();
   }
 
   function wake() {
@@ -529,6 +558,7 @@ function createEngine({ stage, stack, gapProbe, index: startIndex, isHidden: sta
       cancelAnimationFrame(frame);
       window.clearTimeout(wheel.timer);
       observer.disconnect();
+      window.clearTimeout(sharpenTimer);
       unsubscribe();
       stage.removeEventListener("pointerdown", pointerDown);
       stage.removeEventListener("pointermove", pointerMove);

@@ -1,5 +1,9 @@
 "use client";
 
+import { readyPicture, recordPicture } from "@/lib/sharp-picture";
+
+export { recordPicture };
+
 /**
  * Flies a record's picture from one place to another: out of the crate into the
  * player, or between the crate and a concert page. The picture is never
@@ -40,10 +44,6 @@ export function prefersStillness() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-export function recordPicture(videoId: string, size: "mqdefault" | "hqdefault" | "sddefault") {
-  return `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/${size}.jpg`;
-}
-
 /** Returns the animation, or null when nothing should move. */
 export function flyRecord({ videoId, from, to, focus = 50, lift = 0, duration = 460, isQuick = false, isMelting = false, floor, zIndex }: Flight): Animation | null {
   if (prefersStillness() || from.width < 1 || to.width < 1) return null;
@@ -56,7 +56,7 @@ export function flyRecord({ videoId, from, to, focus = 50, lift = 0, duration = 
   Object.assign(frame.style, { width: `${width}px`, height: `${height}px`, borderRadius: "5px" });
   const inner = document.createElement("div");
   const picture = new Image();
-  picture.src = recordPicture(videoId, "sddefault");
+  picture.src = readyPicture(videoId);
   // A 16:9 picture that covers the frame, cropped around the faces.
   const pictureWidth = Math.max(width, (height * 16) / 9);
   const pictureHeight = (pictureWidth * 9) / 16;
