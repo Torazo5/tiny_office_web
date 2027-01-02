@@ -4,10 +4,10 @@ import { parseConcertPlace } from "@/lib/playback-place";
 import {
   findPlayable,
   firstSongStart,
-  followSeek,
   insertNext,
   queueTarget,
   replaceConcert,
+  songAtTime,
   type PlaybackQueue,
   type QueueItem,
   type QueueTarget,
@@ -56,6 +56,8 @@ export type PlaybackState = PlaybackPreferences & {
   queue: PlaybackQueue | null;
   /** True while the queue decides what plays. */
   isQueuePlaying: boolean;
+  /** The visitor moved a queue of songs to the talk in a concert. The next song there joins the queue when it starts. */
+  isBetweenSongs: boolean;
   /** YouTube could not play a video: it was skipped, or playback stopped there. */
   problem: "skipped" | "unplayable" | null;
   /** Holds the YouTube iframe. It never moves in the DOM, because that would reload the video. */
@@ -79,6 +81,7 @@ export const INITIAL_PLAYBACK_STATE: PlaybackState = {
   nextConcert: null,
   queue: null,
   isQueuePlaying: false,
+  isBetweenSongs: false,
   problem: null,
   frame: null,
   slot: null,
@@ -266,7 +269,8 @@ export class ConcertPlayback {
     const { queue } = this.state;
     const target = saved.isQueuePlaying && queue ? queueTarget(queue) : null;
     if (queue && target?.concert.videoId === saved.concert.videoId) {
-      const isInside = !target.song || (saved.time >= target.start && saved.time < target.end - 1);
+      // At its very end the song starts over. Anywhere else, also in the talk, it stays there.
+      const isInside = !target.song || saved.time < target.end - 1 || saved.time > target.end + 2;
       this.load(saved.concert, isInside ? saved.time : target.start, { shouldPlay: false, queue });
     } else {
       this.load(saved.concert, saved.time, { shouldPlay: false });
@@ -309,6 +313,7 @@ export class ConcertPlayback {
 
   /** Without a `queue` in the options, a playing queue steps aside and waits. */
   private load(concert: PlayableConcert, time: number, { shouldPlay, queue, isFadingIn = false }: { shouldPlay: boolean; queue?: PlaybackQueue; isFadingIn?: boolean }) {
+    const moved = queue ? songAtTime(queue, time) : null;
     this.clearTransition();
     this.cancelCountdown();
     this.stopWaiting();
@@ -327,7 +332,8 @@ export class ConcertPlayback {
       nextConcert: null,
       isStarted: shouldPlay,
       problem: null,
-      ...(queue ? { queue: { ...queue, resumeAt: null }, isQueuePlaying: true } : {}),
+      isBetweenSongs: queue !== undefined && moved === null,
+      ...(queue ? { queue: { ...(moved ?? queue), resumeAt: null }, isQueuePlaying: true } : {}),
     });
     void this.prepareNext();
 
@@ -395,7 +401,7 @@ export class ConcertPlayback {
   private parkQueue() {
     const { queue, isQueuePlaying, time } = this.state;
     if (!queue || !isQueuePlaying) return;
-    this.set({ queue: { ...queue, resumeAt: this.isItemFinished ? null : time }, isQueuePlaying: false });
+    this.set({ queue: { ...queue, resumeAt: this.isItemFinished ? null : time }, isQueuePlaying: false, isBetweenSongs: false });
   }
 
   private neighbor(direction: 1 | -1) {
@@ -418,7 +424,10 @@ export class ConcertPlayback {
     }
   }
 
-  /** Picking a song on a record or concert page means hearing this concert, so a queue of songs steps aside. */
+  /**
+   * Picking a song on a record or concert page means hearing this concert, so a queue of songs steps aside.
+   * In a queue of whole concerts this concert is already what plays, so there it only moves.
+   */
   pickSong(seconds: number) {
     if (playingTarget(this.state)?.song) {
       this.parkQueue();
@@ -431,9 +440,17 @@ export class ConcertPlayback {
   /** Tells the site once about each queued item that is really heard. */
   private reportItem() {
     const target = playingTarget(this.state);
-    if (!target || target.item === this.startedItem) return;
+    if (!target || this.state.isBetweenSongs || target.item === this.startedItem) return;
     this.startedItem = target.item;
     this.deps.onQueueItemStarted(target);
+  }
+
+  /** In the talk: the song that starts there becomes the current one. */
+  private watchForSong(queue: PlaybackQueue, time: number) {
+    const arrived = songAtTime(queue, time);
+    if (!arrived) return;
+    this.set({ queue: arrived, isBetweenSongs: false });
+    this.reportItem();
   }
 
   private watchQueuedSong({ song, start, end }: QueueTarget & { song: PlayableSong }, time: number) {
@@ -540,7 +557,7 @@ export class ConcertPlayback {
       if (player.getCurrentTime() >= player.getDuration() - 5) {
         const target = playingTarget(this.state);
         if (target?.song) {
-          if (!this.isTransitioning) this.finishQueuedSong(target.end);
+          if (!this.isTransitioning) this.finishQueuedSong(this.state.isBetweenSongs ? concert.duration : target.end);
           return;
         }
         this.set({ isPlaying: false });
@@ -621,8 +638,10 @@ export class ConcertPlayback {
     }
 
     if (!this.isScrubbing) {
+      const { queue, isBetweenSongs } = this.state;
       const target = playingTarget(this.state);
-      if (target?.song) this.watchQueuedSong({ ...target, song: target.song }, time);
+      if (queue && target && isBetweenSongs) this.watchForSong(queue, time);
+      else if (target?.song) this.watchQueuedSong({ ...target, song: target.song }, time);
       else if (onlySongs) this.skipTalking(time);
     }
     this.previousTime = time;
@@ -751,7 +770,7 @@ export class ConcertPlayback {
       this.isItemFinished = false;
       this.markTime(target.start);
       this.seekPlayer(target.start);
-      this.set({ time: target.start });
+      this.set({ time: target.start, isBetweenSongs: false });
     }
     this.wantsToPlay = true;
     this.set({ isStarted: true });
@@ -786,7 +805,8 @@ export class ConcertPlayback {
     this.set({ time });
     const { queue, isQueuePlaying, isPlaying } = this.state;
     if (isFinal && queue && isQueuePlaying) {
-      this.set({ queue: followSeek(queue, time) });
+      const moved = songAtTime(queue, time);
+      this.set({ queue: moved ?? queue, isBetweenSongs: moved === null });
       if (isPlaying) this.reportItem();
     }
     if (!this.player) return;
@@ -809,8 +829,19 @@ export class ConcertPlayback {
       // In the silence before the next song of the queue: stay at the end of this one.
       if (this.gapTimer !== null && this.isItemFinished) this.stopAfterItem();
     }
+    if (change.onlySongs === false && !playingTarget(this.state)?.song) this.playTalkAgain();
     void this.prepareNext();
     this.save();
+  }
+
+  /** Only songs was switched off while it was skipping the talk, or had just stopped before it. */
+  private playTalkAgain() {
+    const isStoppedEarly = this.countdownTimer !== null && this.player?.getPlayerState() === PAUSED;
+    const isInGap = this.gapTarget !== null;
+    if (this.isTransitioning) this.clearTransition();
+    if (!isStoppedEarly && !isInGap) return;
+    this.cancelCountdown();
+    this.player?.playVideo();
   }
 
   /** An account's default gaps and fades, until the listener chooses others in this tab. */

@@ -72,7 +72,7 @@ function PickRow({ target, onPlay }: { target: QueueTarget; onPlay: () => void }
   return (
     <li>
       <button type="button" onClick={onPlay} aria-label={`Play ${titleOf(target)}, ${detailOf(target)}`} className="group flex w-full min-w-0 items-center gap-3 rounded-lg p-2 text-left transition-colors hover:bg-foreground/8">
-        <YouTubeThumbnail videoId={target.concert.videoId} alt="" sizes="80px" className="aspect-[4/3] w-18 shrink-0 rounded-[4px]" />
+        <YouTubeThumbnail videoId={target.concert.videoId} alt="" sizes="80px" className="aspect-[4/3] w-18 shrink-0 rounded-[4px] max-[699px]:short:hidden" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[19px] leading-tight font-semibold tracking-[-0.02em]">{titleOf(target)}</span>
           <span className="mt-0.5 block truncate text-[15px] text-muted-foreground">{detailOf(target)}</span>
@@ -165,6 +165,7 @@ function StartScreen({ concerts, firstSong, firstConcert, onStart }: Pick<Props,
 /** Previous, next, time and volume, for one song or a whole concert. */
 function Transport({ target, isSignedIn }: { target: QueueTarget; isSignedIn: boolean }) {
   const { song, start, end } = target;
+  const isBetweenSongs = useConcertPlayback((state) => state.isBetweenSongs);
   const time = useConcertPlayback((state) => state.time);
   const isPlaying = useConcertPlayback((state) => state.isPlaying);
   const isReady = useConcertPlayback((state) => state.isReady);
@@ -174,16 +175,19 @@ function Transport({ target, isSignedIn }: { target: QueueTarget; isSignedIn: bo
   const autoplay = useConcertPlayback((state) => state.autoplay);
   const onlySongs = useConcertPlayback((state) => state.onlySongs);
   const settings = useConcertPlayback((state) => state.settings);
-  const rangeStart = song ? start : 0;
+  // In the talk there is no song to show a position in, so it is the whole concert's.
+  const isSongShown = song !== null && !isBetweenSongs;
+  const rangeStart = isSongShown ? start : 0;
+  const rangeEnd = isSongShown ? end : target.concert.duration;
   const unit = song ? "song" : "concert";
   // The very end already belongs to what comes next.
-  const seek = (seconds: number, isFinal = true) => concertPlayback.seek(Math.min(Math.max(rangeStart, seconds), Math.max(rangeStart, end - 0.5)), isFinal);
+  const seek = (seconds: number, isFinal = true) => concertPlayback.seek(Math.min(Math.max(rangeStart, seconds), Math.max(rangeStart, rangeEnd - 0.5)), isFinal);
 
   return (
     <PlayerControls
       currentTime={time}
       rangeStart={rangeStart}
-      rangeEnd={end}
+      rangeEnd={rangeEnd}
       isPlaying={isPlaying}
       isReady={isReady}
       onTogglePlay={() => concertPlayback.toggle()}
@@ -242,6 +246,7 @@ function NowPlaying({ queue, target, playlists, heartCounts, heartedSongKeys, is
   const slotRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const autoplay = useConcertPlayback((state) => state.autoplay);
+  const isBetweenSongs = useConcertPlayback((state) => state.isBetweenSongs);
   const { item, concert } = target;
   const songKey = `${item.videoId}:${item.song}`;
   const upNext = queue.items.slice(queue.position + 1, queue.position + 1 + UP_NEXT_COUNT)
@@ -260,9 +265,9 @@ function NowPlaying({ queue, target, playlists, heartCounts, heartedSongKeys, is
   }, []);
 
   return (
-    <div className="mt-4 grid min-w-0 items-start gap-x-10 gap-y-7 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] short:grid-cols-[minmax(356px,1.1fr)_minmax(0,1fr)] short:gap-x-6 short:in-data-[bar=video]:grid-cols-[minmax(0,1fr)]">
+    <div className="mt-4 grid min-w-0 items-start gap-x-10 gap-y-7 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] short:min-[700px]:grid-cols-[minmax(356px,1.1fr)_minmax(0,1fr)] short:gap-x-6 short:min-[700px]:in-data-[bar=video]:grid-cols-[minmax(0,1fr)]">
       <div className="min-w-0">
-        <div className="relative aspect-video min-h-[200px] overflow-hidden rounded-[10px] bg-black max-sm:-mx-4 max-sm:max-w-[100vw] max-sm:rounded-none">
+        <div className="relative aspect-video min-h-[200px] overflow-hidden rounded-[10px] bg-black max-sm:-mx-4 max-sm:max-w-[100vw] max-sm:rounded-none max-[699px]:short:mx-0 max-[699px]:short:max-w-[356px] max-[699px]:short:rounded-[10px]">
           {/* Under the video, so there is a picture while YouTube loads. */}
           <RecordPicture videoId={concert.videoId} />
           <div ref={slotRef} className="absolute inset-0 h-full w-full" />
@@ -272,11 +277,11 @@ function NowPlaying({ queue, target, playlists, heartCounts, heartedSongKeys, is
       </div>
 
       <div className="min-w-0">
-        <h2 ref={titleRef} tabIndex={-1} className="text-[32px] leading-none font-extrabold tracking-[-0.045em] [overflow-wrap:anywhere] sm:text-[44px]">{titleOf(target)}</h2>
+        <h2 ref={titleRef} tabIndex={-1} className="text-[32px] leading-none font-extrabold tracking-[-0.045em] [overflow-wrap:anywhere] sm:text-[44px]">{isBetweenSongs ? "Between songs" : titleOf(target)}</h2>
         <p className="mt-2 text-[20px] font-semibold text-muted-foreground">{detailOf(target)}</p>
         {/* Each pick has its own heart and menu: what was added or opened for one says nothing about the next. */}
         <div key={songKey} className="mt-4 flex flex-wrap items-center gap-2">
-          {item.song !== null && (
+          {item.song !== null && !isBetweenSongs && (
             <SongHeartButton
               performanceVideoId={item.videoId}
               songIndex={item.song}
@@ -286,12 +291,12 @@ function NowPlaying({ queue, target, playlists, heartCounts, heartedSongKeys, is
               returnPath={RETURN_PATH}
             />
           )}
-          <AddToPlaylistButton
+          {!isBetweenSongs && <AddToPlaylistButton
             item={item.song === null ? { kind: "video", performanceVideoId: item.videoId } : { kind: "song", performanceVideoId: item.videoId, songIndex: item.song }}
             playlists={playlists.filter(({ type }) => type === (item.song === null ? "videos" : "songs"))}
             isSignedIn={isSignedIn}
             returnPath={RETURN_PATH}
-          />
+          />}
           <Link href={`/video/${item.videoId}`} className={`${buttonClass} ${quietClass}`}>
             Concert page <ArrowRight aria-hidden size={18} />
           </Link>
@@ -332,9 +337,9 @@ export function RandomPick({ concerts, firstSong, firstConcert, playlists, heart
   function start(kind: PlaybackQueue["kind"], first: QueueItem | null) {
     const next = shuffledQueue(concerts, kind, first ?? undefined);
     if (!next) return;
-    trackEvent({ eventName: "adventure_started", source: kind === "songs" ? "songs" : "videos" });
     setHasStarted(true);
     concertPlayback.startQueue(next);
+    trackEvent({ eventName: "adventure_started", source: kind === "songs" ? "songs" : "videos" });
     window.scrollTo(0, 0);
   }
 

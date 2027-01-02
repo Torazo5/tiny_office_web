@@ -52,20 +52,24 @@ export function insertNext(queue: PlaybackQueue, item: QueueItem): PlaybackQueue
   return { ...queue, items: [...queue.items.slice(0, next), item, ...upcoming] };
 }
 
-/** Moving to another song of the concert makes that song the current item. */
-export function followSeek(queue: PlaybackQueue, time: number): PlaybackQueue {
+/** The queue with the song at this time as its current item, or null while there is only talk. */
+export function songAtTime(queue: PlaybackQueue, time: number): PlaybackQueue | null {
   const target = queueTarget(queue);
   if (!target?.song || (time >= target.start && time < target.end)) return queue;
-  const song = target.concert.songs.find((candidate) => isPlayableSong(candidate) && candidate.clipEnd > time);
-  if (!song || song.index === target.song.index) return queue;
+  const song = target.concert.songs.find((candidate) => isPlayableSong(candidate) && time >= candidate.clipStart && time < candidate.clipEnd);
+  if (!song) return null;
   const items = [...queue.items];
   items[queue.position] = { videoId: target.item.videoId, song: song.index };
   return { ...queue, items };
 }
 
-export function replaceConcert(queue: PlaybackQueue, concert: PlayableConcert): PlaybackQueue {
-  const current = queue.concerts[concert.videoId];
+/** Takes over new song times. The current song stays until it has ended, even when the new list leaves it out. */
+export function replaceConcert(queue: PlaybackQueue, update: PlayableConcert): PlaybackQueue {
+  const current = queue.concerts[update.videoId];
   if (!current) return queue;
+  const song = queueTarget(queue)?.concert === current ? queueTarget(queue)!.song : null;
+  const isSongGone = song && !update.songs.some((candidate) => candidate.index === song.index && isPlayableSong(candidate));
+  const concert = isSongGone ? { ...update, songs: [...update.songs.filter(({ index }) => index !== song.index), song] } : update;
   const times = ({ songs }: PlayableConcert) => JSON.stringify(songs.map(({ index, title, clipStart, clipEnd }) => [index, title, clipStart, clipEnd]));
   if (times(current) === times(concert)) return queue;
   return { ...queue, concerts: { ...queue.concerts, [concert.videoId]: concert } };

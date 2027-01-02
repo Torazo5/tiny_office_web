@@ -378,6 +378,92 @@ test("a loading video counts as playing for a moment, and can be paused", async 
   assert.equal(playback.getState().isPlaying, true, "a later press on the video itself counts");
 });
 
+test("moving to the talk plays it as talk, and the song after it joins when it starts", async (t) => {
+  const player = setup(t);
+  const { playback, log } = player;
+  playback.startQueue(songQueue("a1", "b1"));
+  await player.ready();
+  playback.seek(112);
+  assert.deepEqual([place(player)[1], playback.getState().isBetweenSongs, log.heard], [1, true, ["a1"]]);
+  await player.run(6);
+  assert.deepEqual([place(player)[1], playback.getState().isBetweenSongs, log.heard], [1, true, ["a1"]]);
+  assert.equal(place(player)[4], 118, "the clock runs during the talk");
+  await player.run(3);
+  assert.deepEqual([place(player)[1], playback.getState().isBetweenSongs, log.heard], [2, false, ["a1", "a2"]]);
+  playback.seek(289);
+  await player.run(3);
+  assert.equal(place(player)[0], "b", "the queue goes on after that song");
+});
+
+test("talk after the last song plays to the end of the concert, then the queue goes on", async (t) => {
+  const player = setup(t);
+  player.playback.startQueue(songQueue("a2", "b1"));
+  await player.ready();
+  player.playback.seek(293);
+  await player.run(4);
+  assert.deepEqual([place(player)[0], player.playback.getState().isBetweenSongs], ["a", true]);
+  player.end();
+  await player.run(2);
+  assert.deepEqual([place(player)[0], player.playback.getState().isBetweenSongs], ["b", false]);
+});
+
+test("a refresh during the talk stays in the talk", async (t) => {
+  const first = setup(t);
+  first.playback.startQueue(songQueue("a1", "b1"));
+  await first.ready();
+  first.playback.seek(112);
+  first.playback.pause();
+  first.playback.save();
+  t.mock.timers.reset();
+  const second = setup(t, first.storage, null);
+  second.playback.hydrate();
+  assert.deepEqual([place(second)[4], second.playback.getState().isBetweenSongs], [112, true]);
+});
+
+test("switching Only songs off brings back the talk it was about to skip", async (t) => {
+  const fades = { settings: { ...preferences.settings, gapSeconds: 2, fadeOutSeconds: 2, fadeInSeconds: 1 }, onlySongs: true };
+  for (const [name, start, wait] of [["fade", 97, 2], ["gap", 97, 4], ["last fade", 287, 2], ["countdown", 287, 5]]) {
+    const player = setup(t, undefined, fades);
+    player.playback.startQueue(concertQueue("a", "b"));
+    await player.ready();
+    player.playback.seek(start);
+    await player.run(wait);
+    player.playback.setPreferences({ onlySongs: false });
+    const { time } = player.playback.getState();
+    await player.run(8);
+    const state = player.playback.getState();
+    assert.deepEqual([name, state.concert.videoId, state.isPlaying, state.countdown, Math.round(state.time - time)], [name, "a", true, null, 8]);
+    assert.equal(player.log.volume, 80, name);
+    t.mock.timers.reset();
+    t.mock.restoreAll();
+  }
+});
+
+test("a song picked from the playing concert only moves a queue of whole concerts", async (t) => {
+  const player = setup(t);
+  player.playback.startQueue(concertQueue("a", "b"));
+  await player.ready();
+  player.playback.pickSong(120);
+  assert.deepEqual(place(player), ["a", null, true, true, 120]);
+  player.end();
+  await player.run(6);
+  assert.equal(place(player)[0], "b");
+});
+
+test("new song times without the current song let it end, and the queue goes on", async (t) => {
+  const player = setup(t);
+  const { playback } = player;
+  playback.startQueue({ ...songQueue("a1", "a1", "b1"), items: [{ videoId: "a", song: 1 }, { videoId: "b", song: 1 }] });
+  await player.ready();
+  playback.updateConcert({ ...concert("a"), songs: [song(2, 120, 290)] });
+  assert.deepEqual(place(player), ["a", 1, true, true, 10]);
+  const { queue } = playback.getState();
+  playback.updateConcert({ ...concert("a"), songs: [song(2, 120, 290)] });
+  assert.equal(playback.getState().queue, queue, "the same times change nothing");
+  await player.run(92);
+  assert.equal(place(player)[0], "b");
+});
+
 test("a refresh brings back the queue, its place and the settings", async (t) => {
   const first = setup(t, undefined, { autoplay: false });
   first.playback.startQueue(songQueue("a1", "b1"));

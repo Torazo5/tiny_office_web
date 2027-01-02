@@ -128,9 +128,10 @@ function NowPlaying({ concert, video }: { concert: PlayableConcert; video: "page
   const time = useConcertPlayback((state) => Math.floor(state.time));
   const countdown = useConcertPlayback((state) => state.countdown);
   const nextArtist = useConcertPlayback((state) => state.nextConcert?.artist);
-  const queuedSong = useConcertPlayback((state) => playingTarget(state)?.song ?? null);
+  const isBetweenSongs = useConcertPlayback((state) => state.isBetweenSongs);
+  const queuedSong = useConcertPlayback((state) => state.isBetweenSongs ? null : playingTarget(state)?.song ?? null);
   const hasFailed = useConcertPlayback((state) => state.problem === "unplayable");
-  const song = queuedSong ?? concert.songs.find((item) => time >= Math.floor(item.clipStart) && time < item.clipEnd);
+  const song = isBetweenSongs ? undefined : queuedSong ?? concert.songs.find((item) => time >= Math.floor(item.clipStart) && time < item.clipEnd);
   const textClass = `text-[14.5px] leading-tight font-semibold md:text-[18px] ${video === "page" ? "truncate md:text-[15px]" : "md:truncate short:truncate short:text-[14.5px]"}`;
 
   if (countdown !== null) {
@@ -242,7 +243,7 @@ function Bar({ concert, video, arrives = false, isLeaving = false }: {
         </div>
       )}
 
-      <div className={`min-w-0 self-center [grid-area:info] ${video === "bar" ? "max-md:self-start max-md:pt-9 short:self-center short:p-0 short:text-center" : ""}`}>
+      <div className={`player-bar-info min-w-0 self-center [grid-area:info] ${video === "bar" ? "max-md:self-start max-md:pt-9 short:self-center short:p-0 short:text-center" : ""}`}>
         <Link
           href={`/video/${concert.videoId}`}
           onClick={(event) => {

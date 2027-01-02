@@ -3,6 +3,14 @@
 Use this file for major errors and their outcomes. Do not include secrets,
 tokens, personal data, or full environment-variable values.
 
+### 2027-01-02 — Random pick did not start when the browser blocks storage
+
+- **Symptom and impact:** With site storage blocked, Shuffle songs and Shuffle whole concerts did nothing: the start screen stayed.
+- **Root cause / evidence:** The visit count was sent before playback started, and reading its identifier from storage threw a `SecurityError` that stopped the rest of the click. Found in review and repeated in a browser with storage reads made to fail.
+- **Systems and files:** `components/analytics.tsx`, `components/random-pick.tsx`.
+- **Resolution / next action:** Counting can no longer throw into the page, and playback starts first.
+- **Verification:** `scripts/analytics.test.mjs`, and Shuffle songs played in a production build with storage reads failing. `npm run build`, `npm test` and `npm run lint` passed.
+
 ### 2027-01-02 — Sign-in and admin access were too permissive
 
 - **Symptom and impact:** A login review found several weak spots: loose checks on the return address after sign-in, sign-in messages taken from the address, accounts without a confirmed email, and admin mode protected by a password alone. No misuse is known.

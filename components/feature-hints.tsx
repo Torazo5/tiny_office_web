@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePlayer } from "@/components/player-context";
 import { useCoveredPage } from "@/lib/site-playback";
 
@@ -210,6 +210,19 @@ export function VideoFeatureHints() {
   /** Only songs as it was before the tips switched it on. */
   const wasOnRef = useRef<boolean | null>(null);
 
+  const putBack = useCallback(() => {
+    if (wasOnRef.current !== null) setOnlySongMode(wasOnRef.current);
+    wasOnRef.current = null;
+  }, [setOnlySongMode]);
+  // Leaving the page halfway ends the tips too.
+  useEffect(() => {
+    window.addEventListener("pagehide", putBack);
+    return () => {
+      window.removeEventListener("pagehide", putBack);
+      putBack();
+    };
+  }, [putBack]);
+
   return (
     <GuidedHints
       storageKey="tiny-office:feature-hints:video-spotlight-v2"
@@ -221,9 +234,8 @@ export function VideoFeatureHints() {
         if (nextStep === 2) {
           wasOnRef.current = preferences.onlySongs;
           setOnlySongMode(true);
-        } else if (wasOnRef.current !== null) {
-          setOnlySongMode(wasOnRef.current);
-          wasOnRef.current = null;
+        } else {
+          putBack();
         }
       }}
     />

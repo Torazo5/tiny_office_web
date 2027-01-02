@@ -51,11 +51,16 @@ Random pick gives the site player a shuffled queue of songs or whole concerts:
 - **Autoplay off:** playback stops at the end of the song or concert. Play then
   repeats the song, and next goes on. The switch counts until the last moment.
 - **The queue never changes the page you are on.** The next item plays in the bar.
-- **Play something else** (from the crate, a concert page, or a song listed there)
+- **Play something else** (a concert, or a song in the crate or on a concert page)
   and it plays as usual, with the usual autoplay. The queue waits on Random pick,
   under "Pick up where you left off". Closing the player does the same.
+- **Whole concerts:** a song picked from the concert that is playing only moves
+  within it. The queue goes on after the concert.
 - **Moving on the bar's timeline keeps the queue:** it goes on after the song you
-  moved to.
+  moved to. Talk plays as talk, and the song after it joins when it starts.
+- **Only songs switched off while it skips the talk** plays that talk after all.
+- **New song times for a concert** count at once. A song they leave out still
+  plays to its end.
 - **Something played again** from "Recently played" comes next, and the rest follows.
 - **Videos YouTube refuses are skipped**, also with autoplay off. After five in a
   row it stops and says so.
