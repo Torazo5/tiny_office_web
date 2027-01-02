@@ -12,6 +12,8 @@ export type PlaybackQueue = {
   concerts: Readonly<Record<string, PlayableConcert>>;
   /** Where the current item picks up again after something else was played. */
   resumeAt: number | null;
+  /** That place was in the talk, not in the song. The time alone cannot tell once the song times have changed. */
+  isResumeInTalk?: boolean;
 };
 
 export type QueueTarget = { item: QueueItem; concert: PlayableConcert; song: PlayableSong | null; start: number; end: number };
@@ -34,10 +36,16 @@ export function queueTarget(queue: PlaybackQueue, position = queue.position): Qu
   return song && isPlayableSong(song) ? { item, concert, song, start: song.clipStart, end: song.clipEnd } : null;
 }
 
-/** Where an item picks up again. Left at its very end, it starts over; anywhere else, also in the talk, it stays there. */
-export function resumeTime({ concert, song, start, end }: QueueTarget, time: number) {
-  if (song && time < Math.min(end, concert.duration) - 1) return time;
-  return isAtConcertEnd(time, concert.duration) || (song && time <= end + 2) ? start : time;
+/**
+ * Where an item picks up again. Song times can have changed since it was left, so
+ * a place that was in the song and no longer is, or that now belongs to another
+ * song, means the start of this one. So does its very end. Talk stays talk.
+ */
+export function resumeTime({ concert, song, start, end }: QueueTarget, time: number, isInTalk: boolean) {
+  if (!song) return isAtConcertEnd(time, concert.duration) ? start : time;
+  if (time >= start && time < Math.min(end, concert.duration) - 1) return time;
+  const isInSong = concert.songs.some((other) => time >= other.clipStart && time < other.clipEnd);
+  return isInTalk && !isInSong && !isAtConcertEnd(time, concert.duration) ? time : start;
 }
 
 /** The nearest item that can play, starting at `from` and looking one way. */

@@ -538,6 +538,104 @@ test("a waiting queue picks up inside its item, and starts an item over that had
   }
 });
 
+/** The same concert with other cuts. */
+const recut = (first, second) => ({ ...concert("a"), songs: [song(1, ...first), song(2, ...second)] });
+
+test("a waiting queue keeps its song and its talk when the song times change", async (t) => {
+  for (const [name, time, update, expected, isBetweenSongs] of [
+    ["the song before now covers the place", 122, recut([10, 124], [125, 290]), 125, false],
+    ["the song now starts a minute later", 130, recut([10, 100], [180, 290]), 180, false],
+    ["the song now ends before the place", 280, recut([10, 50], [60, 200]), 60, false],
+    ["the place is still inside", 150, recut([10, 124], [125, 290]), 150, false],
+    ["talk stays talk", 112, recut([10, 90], [115, 290]), 112, true],
+    ["talk that became the song before", 112, recut([10, 115], [125, 290]), 125, false],
+  ]) {
+    for (const isReloaded of [false, true]) {
+      let player = setup(t);
+      player.playback.startQueue(songQueue("a2", "b1"));
+      await player.ready();
+      player.playback.seek(time);
+      player.playback.play(concert("d"), 10);
+      if (isReloaded) {
+        player.playback.save();
+        t.mock.timers.reset();
+        t.mock.restoreAll();
+        player = setup(t, player.storage, null);
+        player.playback.hydrate();
+        await player.ready();
+      }
+      player.playback.updateConcert(update);
+      player.playback.resumeQueue();
+      assert.deepEqual([name, isReloaded, ...place(player), player.playback.getState().isBetweenSongs], [name, isReloaded, "a", 2, true, true, expected, isBetweenSongs]);
+      t.mock.timers.reset();
+      t.mock.restoreAll();
+    }
+  }
+});
+
+test("a paused queued song keeps playing that song when its times change, also after a refresh", async (t) => {
+  for (const [time, update, expected] of [
+    [122, recut([10, 124], [125, 290]), 125],
+    [280, recut([10, 50], [60, 200]), 60],
+    [150, recut([10, 124], [125, 290]), 150],
+  ]) {
+    for (const isReloaded of [false, true]) {
+      let player = setup(t);
+      player.playback.startQueue(songQueue("a2", "b1"));
+      await player.ready();
+      player.playback.seek(time);
+      player.playback.pause();
+      if (isReloaded) {
+        player.playback.save();
+        t.mock.timers.reset();
+        t.mock.restoreAll();
+        player = setup(t, player.storage, null);
+        player.playback.hydrate();
+        await player.ready();
+      }
+      player.playback.updateConcert(update);
+      assert.deepEqual(place(player), ["a", 2, true, false, expected]);
+      player.playback.resume();
+      await player.run(3);
+      assert.deepEqual(place(player), ["a", 2, true, true, expected + 3]);
+      t.mock.timers.reset();
+      t.mock.restoreAll();
+    }
+  }
+});
+
+test("new times for the song that is playing: it starts at its new start, or ends at its new end", async (t) => {
+  for (const [update, expected] of [
+    [recut([10, 150], [180, 290]), ["a", 2, true, true, 182]],
+    [recut([10, 90], [115, 290]), ["a", 2, true, true, 132]],
+    [recut([10, 50], [60, 125]), ["b", 1, true, true, 11]],
+  ]) {
+    const player = setup(t);
+    player.playback.startQueue(songQueue("a2", "b1"));
+    await player.ready();
+    await player.run(10);
+    player.playback.updateConcert(update);
+    await player.run(2);
+    assert.deepEqual(place(player), expected);
+    t.mock.timers.reset();
+    t.mock.restoreAll();
+  }
+});
+
+test("a finished queued song starts over at its new times", async (t) => {
+  const first = setup(t, undefined, { autoplay: false });
+  first.playback.startQueue(songQueue("a2", "b1"));
+  await first.ready();
+  first.playback.seek(288);
+  await first.run(4);
+  first.playback.updateConcert(recut([10, 100], [130, 296]));
+  first.playback.save();
+  t.mock.timers.reset();
+  const second = setup(t, first.storage, null);
+  second.playback.hydrate();
+  assert.deepEqual(place(second), ["a", 2, true, false, 130]);
+});
+
 test("a concert outside a queue, left at its very end, starts over after a refresh", async (t) => {
   for (const [time, expected] of [[290, 290], [298, 0], [300, 0]]) {
     const first = setup(t);

@@ -130,14 +130,14 @@ function isPlayableConcert(value: unknown): value is PlayableConcert {
 }
 
 /** `time` is exactly where it was left: what the very end means depends on what was playing. */
-export type SavedPlayback = { concert: PlayableConcert; time: number; isQueuePlaying: boolean };
+export type SavedPlayback = { concert: PlayableConcert; time: number; isQueuePlaying: boolean; isBetweenSongs: boolean };
 
 export function parseSavedPlayback(text: string | null): SavedPlayback | null {
   const saved = parseJson(text) as Partial<SavedPlayback> | null;
   if (!isPlayableConcert(saved?.concert)) return null;
   const { time } = saved;
   if (typeof time !== "number" || !Number.isFinite(time) || time < 0) return null;
-  return { concert: saved.concert, time, isQueuePlaying: saved.isQueuePlaying === true };
+  return { concert: saved.concert, time, isQueuePlaying: saved.isQueuePlaying === true, isBetweenSongs: saved.isBetweenSongs === true };
 }
 
 export function parseSavedQueue(text: string | null, placeText: string | null): PlaybackQueue | null {
@@ -155,6 +155,7 @@ export function parseSavedQueue(text: string | null, placeText: string | null): 
     concerts: saved.concerts,
     position: Number.isInteger(place?.position) ? place!.position! : 0,
     resumeAt: Number.isFinite(place?.resumeAt) ? place!.resumeAt! : null,
+    isResumeInTalk: place?.isResumeInTalk === true,
   };
   return queueTarget(queue) ? queue : null;
 }
@@ -215,6 +216,8 @@ export class ConcertPlayback {
   private isScrubbing = false;
   /** A queued song played to its end and nothing has followed it yet. */
   private isItemFinished = false;
+  /** The place moved while the video was paused. It is only moved on play, because moving can start a video. */
+  private isSeekDue = false;
   private direction: 1 | -1 = 1;
   private failures = 0;
   private startedItem: QueueItem | null = null;
@@ -272,7 +275,7 @@ export class ConcertPlayback {
     const { queue } = this.state;
     const target = saved.isQueuePlaying && queue ? queueTarget(queue) : null;
     if (queue && target?.concert.videoId === saved.concert.videoId) {
-      this.load(saved.concert, resumeTime(target, saved.time), { shouldPlay: false, queue });
+      this.load(saved.concert, resumeTime(target, saved.time, saved.isBetweenSongs), { shouldPlay: false, queue });
     } else {
       this.load(saved.concert, parseConcertPlace(saved, saved.concert.duration)?.time ?? 0, { shouldPlay: false });
     }
@@ -282,17 +285,17 @@ export class ConcertPlayback {
   }
 
   save() {
-    const { concert, isStarted, isHydrated, time, onlySongs, autoplay, settings, queue, isQueuePlaying } = this.state;
+    const { concert, isStarted, isHydrated, time, onlySongs, autoplay, settings, queue, isQueuePlaying, isBetweenSongs } = this.state;
     this.savedAt = Date.now();
     try {
       const storage = this.deps.storage();
       const write = (key: string, value: unknown) =>
         value ? storage?.setItem(key, JSON.stringify(value)) : storage?.removeItem(key);
-      write(PLAYER_BAR_STORAGE_KEY, isStarted && concert && { concert, time, isQueuePlaying });
+      write(PLAYER_BAR_STORAGE_KEY, isStarted && concert && { concert, time, isQueuePlaying, isBetweenSongs });
       write(PREFERENCES_STORAGE_KEY, { onlySongs, autoplay, settings: this.hasOwnSettings ? settings : undefined });
       // Before hydrating, a stored queue has not been read yet.
       if (!queue && !isHydrated) return;
-      write(QUEUE_PLACE_STORAGE_KEY, queue && { position: queue.position, resumeAt: queue.resumeAt });
+      write(QUEUE_PLACE_STORAGE_KEY, queue && { position: queue.position, resumeAt: queue.resumeAt, isResumeInTalk: queue.isResumeInTalk });
       if (queue && queue.items === this.savedQueue?.items && queue.concerts === this.savedQueue.concerts) return;
       write(QUEUE_STORAGE_KEY, queue && { kind: queue.kind, items: queue.items, concerts: queue.concerts });
       this.savedQueue = queue;
@@ -323,6 +326,7 @@ export class ConcertPlayback {
     this.askedToPlayAt = null;
     this.isScrubbing = false;
     this.isItemFinished = false;
+    this.isSeekDue = false;
     this.startedItem = null;
     this.markTime(time);
     this.trackedAt = Date.now();
@@ -377,7 +381,7 @@ export class ConcertPlayback {
     const { queue, isQueuePlaying } = this.state;
     const target = queue && !isQueuePlaying ? queueTarget(queue) : null;
     if (!queue || !target) return;
-    this.playItem(queue, queue.position, { time: queue.resumeAt === null ? null : resumeTime(target, queue.resumeAt) });
+    this.playItem(queue, queue.position, { time: queue.resumeAt === null ? null : resumeTime(target, queue.resumeAt, queue.isResumeInTalk === true) });
   }
 
   /** Plays one item now, and the rest of the queue after it. */
@@ -402,9 +406,9 @@ export class ConcertPlayback {
   }
 
   private parkQueue() {
-    const { queue, isQueuePlaying, time } = this.state;
+    const { queue, isQueuePlaying, isBetweenSongs, time } = this.state;
     if (!queue || !isQueuePlaying) return;
-    this.set({ queue: { ...queue, resumeAt: this.isItemFinished ? null : time }, isQueuePlaying: false, isBetweenSongs: false });
+    this.set({ queue: { ...queue, resumeAt: this.isItemFinished ? null : time, isResumeInTalk: isBetweenSongs }, isQueuePlaying: false, isBetweenSongs: false });
   }
 
   private neighbor(direction: 1 | -1) {
@@ -529,6 +533,7 @@ export class ConcertPlayback {
     if (this.wantsToPlay) {
       // The iframe was created with a whole-second start, which can land just before the song.
       if (time > 0) this.seekPlayer(time);
+      this.isSeekDue = false;
       player.playVideo();
     }
   }
@@ -577,6 +582,7 @@ export class ConcertPlayback {
       this.failures = 0;
       claimPlayback(this, () => this.pause());
       this.cancelCountdown();
+      this.seekIfDue();
       const time = this.readTime();
       if (time !== null) this.previousTime = time;
       this.set({ isPlaying: true, isStarted: true, ...(this.state.problem === "unplayable" ? { problem: null } : {}), ...(time === null ? {} : { time }) });
@@ -597,6 +603,11 @@ export class ConcertPlayback {
       this.set({ isPlaying: false, ...(time === null ? {} : { time }) });
       this.save();
     }
+  }
+
+  private seekIfDue() {
+    if (this.isSeekDue) this.seekPlayer(this.state.time);
+    this.isSeekDue = false;
   }
 
   /** The player's time, or null while it still reports the one from before a seek. */
@@ -786,6 +797,7 @@ export class ConcertPlayback {
       return;
     }
     this.player.setVolume(this.state.volume);
+    this.seekIfDue();
     this.player.playVideo();
   }
 
@@ -804,6 +816,7 @@ export class ConcertPlayback {
     this.cancelCountdown();
     this.isScrubbing = !isFinal;
     this.isItemFinished = false;
+    this.isSeekDue = false;
     this.markTime(time);
     this.set({ time });
     const { queue, isQueuePlaying, isPlaying } = this.state;
@@ -855,9 +868,29 @@ export class ConcertPlayback {
 
   /** The concert's page has fresher songs, for example after choosing a listening preset. */
   updateConcert(concert: PlayableConcert) {
+    const before = playingTarget(this.state);
     const { queue } = this.state;
     if (queue) this.set({ queue: replaceConcert(queue, concert) });
     if (this.state.concert?.videoId === concert.videoId) this.set({ concert });
+    const after = playingTarget(this.state);
+    if (before?.song && after?.song && (before.start !== after.start || before.end !== after.end)) this.keepInSong(after);
+  }
+
+  /** The current queued song has new times: its place must not end up in the talk or in another song. */
+  private keepInSong(target: QueueTarget) {
+    const { time, isPlaying, isBetweenSongs } = this.state;
+    if (this.isItemFinished) {
+      this.markTime(target.end);
+      return this.set({ time: target.end });
+    }
+    if (isBetweenSongs || this.isTransitioning) return;
+    // While it plays, a song that is over by its new times ends by itself.
+    if (isPlaying) return time < target.start ? this.seek(target.start) : undefined;
+    const place = resumeTime(target, time, false);
+    if (place === time) return;
+    this.markTime(place);
+    this.set({ time: place });
+    this.isSeekDue = true;
   }
 
   setSlot(slot: HTMLElement) {

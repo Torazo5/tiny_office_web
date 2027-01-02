@@ -125,13 +125,15 @@ export function PlayerBar() {
 }
 
 function NowPlaying({ concert, video }: { concert: PlayableConcert; video: "page" | "bar" }) {
-  const time = useConcertPlayback((state) => Math.floor(state.time));
   const countdown = useConcertPlayback((state) => state.countdown);
   const nextArtist = useConcertPlayback((state) => state.nextConcert?.artist);
   const isBetweenSongs = useConcertPlayback((state) => state.isBetweenSongs);
   const queuedSong = useConcertPlayback((state) => state.isBetweenSongs ? null : playingTarget(state)?.song ?? null);
   const hasFailed = useConcertPlayback((state) => state.problem === "unplayable");
-  const song = isBetweenSongs ? undefined : queuedSong ?? concert.songs.find((item) => time >= Math.floor(item.clipStart) && time < item.clipEnd);
+  const songNow = useConcertPlayback((state) => concert.songs.find((item) => state.time >= Math.floor(item.clipStart) && state.time < item.clipEnd));
+  const song = isBetweenSongs ? undefined : queuedSong ?? songNow;
+  // As text, so the bar only draws again when the clock changes. Rounded like every other clock.
+  const clock = useConcertPlayback((state) => formatTime(state.time - (song?.clipStart ?? 0)));
   const textClass = `text-[14.5px] leading-tight font-semibold md:text-[18px] ${video === "page" ? "truncate md:text-[15px]" : "md:truncate short:truncate short:text-[14.5px]"}`;
 
   if (countdown !== null) {
@@ -151,12 +153,12 @@ function NowPlaying({ concert, video }: { concert: PlayableConcert; video: "page
         <>
           <span className={video === "bar" ? "max-md:line-clamp-3 short:inline" : ""}>{song.title}</span>{" "}
           <span className="font-medium whitespace-nowrap text-muted-foreground">
-            {formatTime(time - song.clipStart)} of {formatTime(song.clipEnd - song.clipStart)}
+            {clock} of {formatTime(song.clipEnd - song.clipStart)}
           </span>
         </>
       ) : (
         <span className="text-muted-foreground">
-          {concert.songs.length > 0 && "Between songs, "}{formatTime(time)} of {formatTime(concert.duration)}
+          {concert.songs.length > 0 && "Between songs, "}{clock} of {formatTime(concert.duration)}
         </span>
       )}
     </p>

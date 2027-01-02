@@ -60,7 +60,9 @@ Random pick gives the site player a shuffled queue of songs or whole concerts:
   moved to. Talk plays as talk, and the song after it joins when it starts.
 - **Only songs switched off while it skips the talk** plays that talk after all.
 - **New song times for a concert** count at once. A song they leave out still
-  plays to its end.
+  plays to its end. The current song stays the current song: a place in it that
+  is outside its new times moves to its start. A place in the talk stays there.
+  Concerts outside a queue keep their point in the video.
 - **Something played again** from "Recently played" comes next, and the rest follows.
 - **Videos YouTube refuses are skipped**, also with autoplay off. After five in a
   row it stops and says so.
