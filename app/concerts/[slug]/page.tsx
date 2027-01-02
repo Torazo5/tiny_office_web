@@ -48,45 +48,42 @@ export default async function ConcertPage({ params }: ConcertPageProps) {
   return (
     <>
       <Header user={null} />
-      <main className="mx-auto w-full max-w-4xl p-4 sm:p-8">
-        <Link href={artistPath} className="text-[13px] font-medium text-primary hover:underline">
+      <main className="mx-auto w-full max-w-4xl px-4 pt-6 pb-16 sm:px-8">
+        <Link href={artistPath} className="text-[16px] font-medium text-primary underline underline-offset-4 hover:text-foreground">
           ← {performance.artist}
         </Link>
-        <p className="mt-8 mb-2 font-mono text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-          Tiny Desk concert
-        </p>
-        <h1 className="text-3xl font-bold text-foreground">
+        <h1 className="mt-4 text-[40px] leading-none font-extrabold tracking-[-0.045em] sm:text-[52px]">
           {performance.artist}: {getConcertName(performance)}
         </h1>
-        <p className="mt-3 max-w-2xl text-[15px] leading-7 text-muted-foreground">
+        <p className="mt-3 max-w-2xl text-[19px] leading-relaxed text-muted-foreground">
           {getConcertDescription(performance)}
         </p>
         {performance.date && (
-          <p className="mt-2 text-[12.5px] text-muted-foreground">Published {performance.date}</p>
+          <p className="mt-2 text-[15px] text-muted-foreground">Published {performance.date}</p>
         )}
 
         <section className="mt-10" aria-labelledby="setlist-heading">
           <div className="flex items-end justify-between gap-4">
-            <h2 id="setlist-heading" className="text-xl font-semibold text-foreground">
+            <h2 id="setlist-heading" className="text-[25px] leading-tight font-extrabold">
               Setlist
             </h2>
-            <span className="font-mono text-[11px] text-muted-foreground">
+            <span className="font-mono text-[16px] text-muted-foreground">
               {performance.songs.length} {performance.songs.length === 1 ? "song" : "songs"}
             </span>
           </div>
           {performance.songs.length > 0 ? (
-            <ol className="mt-4 divide-y divide-border rounded-xl border border-border">
+            <ol className="mt-3 -mx-3">
               {performance.songs.map((song) => (
                 <li key={song.index}>
                   <Link
                     href={`${playerPath}?song=${song.index}`}
-                    className="flex items-center justify-between gap-4 px-4 py-3.5 transition-colors hover:bg-secondary/50 sm:px-5"
+                    className="flex items-center justify-between gap-4 rounded-lg px-3 py-3 transition-colors hover:bg-foreground/8"
                   >
                     <span className="flex min-w-0 items-center gap-3">
-                      <span className="w-5 shrink-0 font-mono text-[11px] text-muted-foreground">{song.index}</span>
-                      <span className="truncate text-[15px] font-medium text-foreground">{song.title}</span>
+                      <span className="w-6 shrink-0 font-mono text-[16px] text-muted-foreground">{song.index}</span>
+                      <span className="text-[20px] leading-tight font-semibold tracking-[-0.02em] [overflow-wrap:anywhere]">{song.title}</span>
                     </span>
-                    <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                    <span className="shrink-0 font-mono text-[16px] text-muted-foreground">
                       {formatTime(song.clipStart)} · {formatClipDuration(song.clipStart, song.clipEnd)}
                     </span>
                   </Link>
@@ -94,7 +91,7 @@ export default async function ConcertPage({ params }: ConcertPageProps) {
               ))}
             </ol>
           ) : (
-            <p className="mt-4 rounded-xl border border-dashed border-border px-5 py-8 text-[14px] text-muted-foreground">
+            <p className="mt-4 rounded-xl bg-card px-5 py-8 text-[17px] text-muted-foreground">
               The setlist for this concert is not available yet.
             </p>
           )}
@@ -103,11 +100,11 @@ export default async function ConcertPage({ params }: ConcertPageProps) {
         <div className="mt-8 flex flex-wrap items-center gap-4">
           <Link
             href={playerPath}
-            className="inline-flex min-h-10 items-center rounded-lg bg-primary px-4 py-2 text-[13px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+            className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-4.5 text-[17px] font-bold text-primary-foreground transition-[transform,opacity] active:scale-[0.97]"
           >
             Open player
           </Link>
-          <Link href={getArtistPath(performance.artist)} className="text-[13px] font-medium text-muted-foreground hover:text-foreground">
+          <Link href={getArtistPath(performance.artist)} className="text-[16px] font-medium text-muted-foreground hover:text-foreground">
             More from {performance.artist}
           </Link>
         </div>

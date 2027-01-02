@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { recordListeningProgress } from "@/app/listening/actions";
 import { trackEvent } from "@/components/analytics";
 import { ConcertPlayback, INITIAL_PLAYBACK_STATE, type PlayableConcert, type PlaybackState } from "@/lib/concert-playback";
@@ -27,4 +27,14 @@ export function useConcertPlayback<Value>(select: (state: PlaybackState) => Valu
     () => select(concertPlayback.getState()),
     () => select(INITIAL_PLAYBACK_STATE),
   );
+}
+
+/** Keeps the video from being covered while a dialog or guide is open. */
+export function useCoveredPage(isCovered: boolean) {
+  useEffect(() => isCovered ? concertPlayback.coverPage() : undefined, [isCovered]);
+}
+
+/** Fetches YouTube's player script ahead of the first play, once someone starts using the page. */
+export function warmUpPlayer() {
+  loadYouTubeIframeApi().catch(() => undefined);
 }

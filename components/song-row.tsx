@@ -1,6 +1,5 @@
 "use client";
 
-import { ConfidenceDot } from "@/components/confidence-dot";
 import { useSongActivity } from "@/components/player-context";
 import { SongHeartButton } from "@/components/song-heart-button";
 import { formatClipDuration, formatTime } from "@/lib/format";
@@ -13,12 +12,15 @@ export function SongRow({
   initialHearted = false,
   initialHeartCount = 0,
   isSignedIn = false,
+  children,
 }: {
   song: Song;
   performanceVideoId?: string;
   initialHearted?: boolean;
   initialHeartCount?: number;
   isSignedIn?: boolean;
+  /** More buttons at the end of the row. */
+  children?: React.ReactNode;
 }) {
   const { activeSongIndex, setStartAt } = useSongActivity();
   // `suspect` is the persisted boundary decision. An admin can confirm a
@@ -28,38 +30,25 @@ export function SongRow({
   const active = activeSongIndex === song.index;
 
   return (
-    <div className={`flex items-center gap-1 rounded-lg transition-colors ${active ? "bg-primary/10 ring-1 ring-inset ring-primary/40" : "hover:bg-secondary/60"}`}>
+    <div
+      data-active={active}
+      className="group flex items-center rounded-lg transition-colors hover:bg-foreground/8 data-[active=true]:bg-primary data-[active=true]:text-primary-foreground"
+    >
       <button
         type="button"
         onClick={() => setStartAt(song.clipStart)}
         aria-current={active ? "true" : undefined}
-        aria-label={`${song.title}, ${formatTime(song.clipStart)} to ${formatTime(song.clipEnd)}, ${formatClipDuration(song.clipStart, song.clipEnd)} duration`}
-        className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left"
+        aria-label={`${song.title}, ${formatTime(song.clipStart)} to ${formatTime(song.clipEnd)}, ${formatClipDuration(song.clipStart, song.clipEnd)} duration${confirmed ? "" : ", times not confirmed"}`}
+        className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2 text-left focus-visible:-outline-offset-3"
       >
-        <div className="w-5 text-center font-mono text-xs text-muted-foreground">
-          {song.index}
-        </div>
-        <ConfidenceDot verified={confirmed} size={8} />
-        <div className="flex-1 min-w-0">
-          <div className={`text-[13.5px] font-medium truncate ${active ? "text-primary" : "text-foreground"}`}>
-            {song.title}
-          </div>
-          {!confirmed && (
-            <div className="text-[11.5px] text-primary mt-0.5">
-              Unconfirmed boundaries
-            </div>
-          )}
-        </div>
-        <div className="shrink-0 whitespace-nowrap text-right font-mono text-[11px] leading-tight text-muted-foreground">
-          <div>
-            {formatTime(song.clipStart)}
-            <span aria-hidden className="px-1 text-muted-foreground/50">→</span>
-            {formatTime(song.clipEnd)}
-          </div>
-          <div className="mt-0.5 text-[10px] text-muted-foreground/70">
-            {formatClipDuration(song.clipStart, song.clipEnd)} duration
-          </div>
-        </div>
+        <span className="w-6 shrink-0 font-mono text-[17px] opacity-70">{song.index}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[20px] leading-tight font-semibold tracking-[-0.02em] [overflow-wrap:anywhere]">{song.title}</span>
+          <span className="mt-0.5 block font-mono text-[14.5px] opacity-75">
+            {formatTime(song.clipStart)} – {formatTime(song.clipEnd)}{!confirmed && " · times not confirmed"}
+          </span>
+        </span>
+        {song.clipEnd > song.clipStart && <span className="shrink-0 font-mono text-[17px]">{formatClipDuration(song.clipStart, song.clipEnd)}</span>}
       </button>
       {performanceVideoId && (
         <SongHeartButton
@@ -71,6 +60,7 @@ export function SongRow({
           returnPath={`/video/${performanceVideoId}`}
         />
       )}
+      {children}
     </div>
   );
 }

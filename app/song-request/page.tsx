@@ -18,18 +18,17 @@ export default async function SongRequestPage({
   return (
     <>
       <Header searchQuery={query} />
-      <main className="mx-auto w-full max-w-6xl p-4 sm:p-8">
+      <main className="mx-auto w-full max-w-2xl px-4 pt-6 pb-16 sm:px-8">
         <div className="max-w-2xl">
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-primary">TinyOffice requests</p>
-          <h1 className="mt-2 text-[26px] font-semibold tracking-tight text-foreground">Song request</h1>
-          <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
-            Can&apos;t find a Tiny Desk performance in the catalog? Tell me what you&apos;re looking for and I&apos;ll add it to the import list.
+          <h1 className="text-[40px] leading-none font-extrabold tracking-[-0.045em] sm:text-[52px]">Song request</h1>
+          <p className="mt-4 text-[19px] leading-relaxed text-muted-foreground">
+            Can&apos;t find a Tiny Desk concert here? Tell me what you&apos;re looking for and I&apos;ll add it to the import list.
           </p>
         </div>
 
-        <section className="mt-8 max-w-2xl rounded-xl border border-border bg-card/60 p-4 sm:p-5" aria-labelledby="manual-request-title">
-          <h2 id="manual-request-title" className="text-[15px] font-semibold text-foreground">What should I add?</h2>
-          <p className="mt-1 mb-4 text-[13px] leading-relaxed text-muted-foreground">No sign-in required. Requests are checked from the admin dashboard.</p>
+        <section className="mt-8 max-w-2xl rounded-xl bg-card p-5 sm:p-6" aria-labelledby="manual-request-title">
+          <h2 id="manual-request-title" className="text-[25px] leading-tight font-extrabold">What should I add?</h2>
+          <p className="mt-1 mb-4 text-[16px] leading-relaxed text-muted-foreground">No sign-in required. Requests are checked from the admin dashboard.</p>
           <SongRequestForm key={query} initialQuery={query} />
         </section>
       </main>

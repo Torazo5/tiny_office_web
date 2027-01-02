@@ -54,10 +54,10 @@ export default async function VideoPage({
     ? playlists.filter((playlist) => playlist.ownerId === user.id && playlist.type === "videos")
     : [];
   const methodLabel = {
-    comments: "comments",
+    comments: "the video's comments",
     yamnet: "YAMNet",
     silence: "silence detection",
-    transcript: "transcript",
+    transcript: "the transcript",
     manual: "manual review",
   }[performance.method];
   const revisionHref = `/review/${performance.videoId}?cut=${selectedCut?.key ?? "no-audience"}`;
@@ -78,62 +78,109 @@ export default async function VideoPage({
         initialOnlySongMode={requestedOnlySongs === "1"}
         isSignedIn={Boolean(user)}
       >
-        <main className="grid min-w-0 items-start gap-8 p-4 sm:p-8 lg:grid-cols-2 lg:gap-5">
+        <main className="grid min-w-0 items-start gap-x-10 gap-y-8 px-4 pt-3 pb-16 md:px-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] short:grid-rows-[auto_1fr] xl:px-10 short:grid-cols-[minmax(356px,1.1fr)_minmax(0,1fr)] short:gap-x-6 short:in-data-[bar=video]:grid-cols-[minmax(0,1fr)]">
           <div className="min-w-0">
             <VideoEmbed hasFavourites={autoplayCandidates.length > 0} />
             <VideoFeatureHints />
+          </div>
 
-            <h1 className="text-2xl font-bold text-foreground mb-1.5">{performance.artist}</h1>
-            <p className="text-sm text-muted-foreground mb-4">
+          <section className="min-w-0 lg:row-span-2 short:row-span-2" aria-label="Songs">
+            <h1 className="text-[36px] leading-none font-extrabold tracking-[-0.045em] [overflow-wrap:anywhere] sm:text-[48px]">{performance.artist}</h1>
+            <p className="mt-3 text-[17px] text-muted-foreground">
               Tiny Desk Concert{performance.date ? ` · ${performance.date}` : ""} · NPR Music
             </p>
-            <p className="mb-4 text-[11px] text-muted-foreground/70">Used {methodLabel}</p>
 
-            <RatingReviewPanel
-              videoId={performance.videoId}
-              userId={user?.id ?? null}
-              initialRating={engagement.rating}
-              initialReview={engagement.review}
-            />
+            <div data-feature-hint="song-list" className="mt-5">
+              <h2 className="sr-only">Songs in this set</h2>
+              <ol className="-mx-3 flex flex-col gap-0.5">
+                {performance.songs.map((song) => (
+                  <li key={song.index}>
+                    <SongRow
+                      song={song}
+                      performanceVideoId={performance.videoId}
+                      initialHearted={heartedSongKeys.includes(`${performance.videoId}:${song.index}`)}
+                      initialHeartCount={song.heartCount}
+                      isSignedIn={Boolean(user)}
+                    >
+                      <AddToPlaylistButton
+                        item={{ kind: "song", performanceVideoId: performance.videoId, songIndex: song.index }}
+                        playlists={songPlaylists}
+                        isSignedIn={Boolean(user)}
+                        returnPath={`/video/${performance.videoId}`}
+                        isIcon
+                      />
+                    </SongRow>
+                  </li>
+                ))}
+              </ol>
+              {performance.songs.length === 0 && (
+                <p className="text-[18px] text-muted-foreground">The songs of this concert are not listed yet. The whole concert plays.</p>
+              )}
+            </div>
 
-            <div className="mb-4 flex items-center gap-3.5">
+            <div className="mt-5 flex flex-wrap items-center gap-2">
               <AddToPlaylistButton
                 item={{ kind: "video", performanceVideoId: performance.videoId }}
                 playlists={videoPlaylists}
                 isSignedIn={Boolean(user)}
                 returnPath={`/video/${performance.videoId}`}
               />
+              <Link
+                href={revisionHref}
+                data-feature-hint="timeline-editor"
+                className="inline-flex min-h-11 items-center rounded-lg bg-foreground/10 px-4 text-[17px] font-semibold transition-colors hover:bg-foreground/20"
+              >
+                Customize timeline
+              </Link>
+            </div>
+            <p className="mt-3 text-[15px] text-muted-foreground">Song times found with {methodLabel}.</p>
+
+            <div className="mt-6">
+              <PresetPicker
+                videoId={performance.videoId}
+                variantKey={selectedCut?.key ?? "no-audience"}
+                presets={presets}
+                selectedPresetId={selectedPreset?.id ?? null}
+                isSignedIn={Boolean(user)}
+              />
+            </div>
+          </section>
+
+          <div className="min-w-0">
+            <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
+              <RatingSummary
+                average={performance.avgRating}
+                ratingCount={performance.ratingCount}
+                reviewCount={performance.reviews.length}
+                distribution={performance.ratingDistribution ?? []}
+              />
+              <RatingReviewPanel
+                videoId={performance.videoId}
+                userId={user?.id ?? null}
+                initialRating={engagement.rating}
+                initialReview={engagement.review}
+              />
             </div>
 
-            <PresetPicker
-              videoId={performance.videoId}
-              variantKey={selectedCut?.key ?? "no-audience"}
-              presets={presets}
-              selectedPresetId={selectedPreset?.id ?? null}
-              isSignedIn={Boolean(user)}
-            />
-
-            <h2 className="mb-3 text-[20px] font-semibold text-foreground">
-              Reviews
-            </h2>
-            <div className="flex flex-col gap-4">
-              {performance.reviews.length === 0 && (
-                <p className="rounded-xl border border-dashed border-border px-5 py-8 text-[14px] text-muted-foreground/70">No reviews yet. Be the first to write one.</p>
-              )}
+            <h2 className="mt-10 mb-4 text-[25px] leading-tight font-extrabold">Reviews</h2>
+            {performance.reviews.length === 0 && (
+              <p className="text-[18px] text-muted-foreground">No reviews yet. Be the first to write one.</p>
+            )}
+            <div className="flex flex-col gap-7">
               {performance.reviews.map((rev, i) => (
-                <article key={rev.id ?? i} className="flex gap-4 rounded-xl border border-border bg-card/65 p-4 sm:p-5">
+                <article key={rev.id ?? i} className="flex gap-4">
                   <Avatar size="default">
                     <AvatarImage src={rev.avatarUrl} alt={`${rev.user} profile picture`} />
                     <AvatarFallback>{rev.user.slice(0, 1).toUpperCase()}</AvatarFallback>
                   </Avatar>
                   <div className="min-w-0 flex-1">
                     <div className="mb-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                      <span className="text-[14px] font-semibold text-foreground">{rev.user}</span>
-                      <StarRating rating={rev.rating} size="text-[13px]" />
-                      <span className="font-mono text-[11px] text-muted-foreground">{rev.rating.toFixed(1)}</span>
+                      <span className="text-[18px] font-bold [overflow-wrap:anywhere]">{rev.user}</span>
+                      <StarRating rating={rev.rating} size="text-[18px]" />
+                      <span className="font-mono text-[16px] text-muted-foreground">{rev.rating.toFixed(1)}</span>
                     </div>
-                    <p className="text-[15px] leading-7 text-foreground/90">{rev.text}</p>
-                    <div className="mt-2">
+                    <p className="text-[18px] leading-relaxed [overflow-wrap:anywhere]">{rev.text}</p>
+                    <div className="mt-1">
                       <ReviewLikeButton
                         reviewId={rev.id}
                         videoId={performance.videoId}
@@ -147,61 +194,6 @@ export default async function VideoPage({
               ))}
             </div>
           </div>
-
-          <aside className="min-w-0 rounded-lg">
-            <div data-feature-hint="song-list">
-              <h2 className="text-[13px] font-semibold text-muted-foreground uppercase tracking-wide mb-3">
-                Songs in this set
-              </h2>
-              <div className="flex flex-col gap-0.5">
-                {performance.songs.map((song) => (
-                  <div key={song.index} className="flex min-w-0 items-center gap-2">
-                    <div className="min-w-0 flex-1">
-                      <SongRow
-                        song={song}
-                        performanceVideoId={performance.videoId}
-                        initialHearted={heartedSongKeys.includes(`${performance.videoId}:${song.index}`)}
-                        initialHeartCount={song.heartCount}
-                        isSignedIn={Boolean(user)}
-                      />
-                    </div>
-                    <AddToPlaylistButton
-                      item={{
-                        kind: "song",
-                        performanceVideoId: performance.videoId,
-                        songIndex: song.index,
-                      }}
-                      playlists={songPlaylists}
-                      isSignedIn={Boolean(user)}
-                      returnPath={`/video/${performance.videoId}`}
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <RatingSummary
-              average={performance.avgRating}
-              ratingCount={performance.ratingCount}
-              reviewCount={performance.reviews.length}
-              distribution={performance.ratingDistribution ?? []}
-            />
-
-            <div data-feature-hint="timeline-editor" className="flex flex-wrap items-center justify-between gap-3 rounded-lg">
-              <Link
-                href={revisionHref}
-                className="rounded-lg bg-primary px-3.5 py-2 text-[13px] font-semibold text-primary-foreground"
-              >
-                Customize timeline
-              </Link>
-              <Link
-                href={revisionHref}
-                className="text-[12.5px] font-medium text-muted-foreground hover:text-foreground"
-              >
-                Open revision editor →
-              </Link>
-            </div>
-          </aside>
         </main>
       </PlayerProvider>
     </>

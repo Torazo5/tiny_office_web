@@ -41,10 +41,11 @@ export function YouTubeThumbnail({
           fetchPriority={isPriority ? "high" : undefined}
           decoding="async"
           onError={() => setHasError(true)}
-          className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+          // Laid out as 16:9 and cropped at the sides: the larger file has black bars above and below.
+          className="absolute top-0 left-1/2 aspect-video h-full w-auto max-w-none min-w-full -translate-x-1/2 object-cover transition-[scale] duration-300 group-hover:scale-[1.03]"
         />
       ) : (
-        <PlaceholderThumb label="NO IMAGE" className="h-full w-full" />
+        <PlaceholderThumb label="No picture" className="h-full w-full" />
       )}
     </div>
   );

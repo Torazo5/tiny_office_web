@@ -49,9 +49,9 @@ export default async function ReviewFlowPage({
       <Header progressLabel={targetCut && revision.variant ? `Revision editor · ${revision.variant.name}` : "Choose a ground truth"} user={user} />
       <main className="mx-auto w-full max-w-[980px] p-4 sm:p-8">
         {adminIntent && !isAdmin && (
-          <div className="mb-5 rounded-lg border border-primary/30 bg-primary/5 p-4">
-            <div className="text-[13px] font-semibold text-foreground">Admin access</div>
-            <p className="mt-1 text-[12px] text-muted-foreground">
+          <div className="mb-5 rounded-lg bg-card p-4">
+            <div className="text-[16px] font-semibold text-foreground">Admin access</div>
+            <p className="mt-1 text-[15px] text-muted-foreground">
               Sign in and enter the admin password to review requests or change main truth.
             </p>
             <AdminUnlockForm />
@@ -59,15 +59,15 @@ export default async function ReviewFlowPage({
         )}
 
         {isAdmin && requestId && !requestData && (
-          <div className="mb-5 rounded-lg border border-primary/30 bg-primary/5 p-4 text-sm text-primary">
+          <div className="mb-5 rounded-lg bg-card p-4 text-[17px] text-primary">
             That truth request could not be found.
           </div>
         )}
 
         {!targetCut && !requestData && (
-          <section className="mx-auto max-w-[680px] rounded-[10px] border border-border bg-card p-5">
-            <h1 className="text-xl font-semibold text-foreground">Choose the ground truth to revise</h1>
-            <p className="mt-1 text-[13px] text-muted-foreground">These are separate timelines with different timestamps. Choose one before editing so your correction reaches the right ground truth.</p>
+          <section className="mx-auto max-w-[680px] rounded-[10px] bg-card p-5">
+            <h1 className="text-[40px] leading-none font-extrabold tracking-[-0.045em] sm:text-[52px]">Choose the ground truth to revise</h1>
+            <p className="mt-3 text-[16px] text-muted-foreground">These are separate timelines with different timestamps. Choose one before editing so your correction reaches the right ground truth.</p>
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
               {initialRevision.cutVariants.map((variant) => (
                 <Link
@@ -75,9 +75,9 @@ export default async function ReviewFlowPage({
                   href={`/review/${id}?cut=${variant.key}${adminIntent ? "&admin=1" : ""}`}
                   className="rounded-lg border border-border p-4 transition-colors hover:border-primary/50 hover:bg-primary/[0.04]"
                 >
-                  <div className="text-[14px] font-semibold text-foreground">{variant.name}</div>
-                  <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">{variant.description}</p>
-                  <span className="mt-3 inline-block text-[12px] font-medium text-primary">Revise this timeline →</span>
+                  <div className="text-[17px] font-semibold text-foreground">{variant.name}</div>
+                  <p className="mt-1 text-[15px] leading-relaxed text-muted-foreground">{variant.description}</p>
+                  <span className="mt-3 inline-block text-[15px] font-medium text-primary">Revise this timeline →</span>
                 </Link>
               ))}
             </div>
@@ -97,17 +97,17 @@ export default async function ReviewFlowPage({
 
         {!isAdmin && user && myRequests.length > 0 && (
           <section className="mt-8 border-t border-border pt-5">
-            <h2 className="text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">Your main-truth requests</h2>
+            <h2 className="text-[25px] leading-tight font-extrabold">Your main-truth requests</h2>
             <div className="mt-3 flex flex-col gap-2">
               {myRequests
                 .filter((request) => request.performanceVideoId === id)
                 .map((request) => (
                   <div key={request.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card/50 px-3.5 py-3">
                     <div>
-                      <div className="text-[13px] font-medium text-foreground">Submitted {new Date(request.createdAt).toLocaleDateString()} · {request.variantKey === "no-audience" ? "No audience" : "With applause"}</div>
-                      {request.note && <div className="mt-0.5 text-[12px] text-muted-foreground">{request.note}</div>}
+                      <div className="text-[16px] font-medium text-foreground">Submitted {new Date(request.createdAt).toLocaleDateString()} · {request.variantKey === "no-audience" ? "No audience" : "With applause"}</div>
+                      {request.note && <div className="mt-0.5 text-[15px] text-muted-foreground">{request.note}</div>}
                     </div>
-                    <span className={`font-mono text-[11px] uppercase tracking-wide ${request.status === "approved" ? "text-success" : request.status === "rejected" ? "text-primary" : "text-muted-foreground"}`}>
+                    <span className={`font-mono text-[14px] ${request.status === "approved" ? "text-success" : request.status === "rejected" ? "text-primary" : "text-muted-foreground"}`}>
                       {request.status}
                     </span>
                   </div>

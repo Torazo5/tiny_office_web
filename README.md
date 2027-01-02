@@ -56,7 +56,7 @@ Never expose `SUPABASE_SECRET_KEY`, `ADMIN_PASSWORD`, or
 
 | Route | Purpose |
 |---|---|
-| `/` | Browse and search performances |
+| `/` | The record crate: every concert, by genre, with search (see `docs/new-ui.md`) |
 | `/artists/[slug]` | Crawlable artist pages with linked Tiny Desk concerts |
 | `/concerts/[slug]` | Crawlable concert pages with descriptions and setlists |
 | `/video/[id]` | YouTube performance player, song timeline, ratings, reviews, and presets |
@@ -64,9 +64,10 @@ Never expose `SUPABASE_SECRET_KEY`, `ADMIN_PASSWORD`, or
 | `/playlist/[id]` | Song or full-video playlist with playback controls |
 | `/adventure` | Random song-clips or full-performance listening |
 | `/profile` | Public profile settings, top-four favorites, listening stats, and reviews |
-| `/review` | Password-protected admin queue and preset moderation |
+| `/review` | Admin queue for listed accounts, behind a password, and preset moderation |
 | `/review/[id]` | Timeline editor for presets, truth requests, and main-truth updates |
-| `/login` | Google or email/password sign-in and account creation |
+| `/login` | Google sign-in |
+| `/privacy` | Privacy policy. Google's app settings point here, so keep the address |
 
 ## Product behavior
 
@@ -117,12 +118,16 @@ The review dashboard requires a signed-in account plus these server-only
 variables:
 
 ```bash
+ADMIN_USER_IDS=
 ADMIN_PASSWORD=
 ADMIN_SESSION_SECRET=
 ```
 
+`ADMIN_USER_IDS` lists the Supabase user ids that may unlock admin mode,
+separated by commas. Without it nobody can.
+
 The password is checked only in a Server Action. The signed admin session is
-HttpOnly, bound to the Supabase user, and expires after eight hours.
+HttpOnly, bound to the Supabase user, and ends after eight hours or on sign-out.
 
 Song requests are anonymous plain-text submissions. They appear in the admin
 dashboard import queue; the existing pipeline still needs to produce
@@ -155,8 +160,8 @@ npx tsc --noEmit
 npm run build
 ```
 
-Also verify the Google OAuth redirect URLs, the email/password provider with
-Confirm email disabled, Supabase migrations and RLS policies, catalog seed,
+Also verify the Google OAuth redirect URLs, that Google is the only
+enabled sign-in provider, Supabase migrations and RLS policies, catalog seed,
 admin access, private playlist access, review writes, timeline approval, and
 YouTube playback in a browser. The app includes shared
 loading, error, and not-found states, but a production browser smoke pass is

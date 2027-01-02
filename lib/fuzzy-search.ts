@@ -5,8 +5,9 @@ function normalize(value: string) {
     .toLowerCase();
 }
 
-function words(value: string) {
-  return normalize(value).match(/[a-z0-9]+/g) ?? [];
+/** Apostrophes join: "dont" finds "Don't". */
+export function toWords(value: string): string[] {
+  return normalize(value).replace(/['’]/g, "").match(/[a-z0-9]+/g) ?? [];
 }
 
 function editDistance(left: string, right: string) {
@@ -40,27 +41,29 @@ function scoreWord(queryWord: string, candidateWord: string) {
   return distance <= allowedDistance ? 45 - distance * 10 : 0;
 }
 
+/** Zero unless every query word matches something. */
+export function scoreWords(queryWords: readonly string[], candidateWords: readonly string[]) {
+  let score = 0;
+  for (const queryWord of queryWords) {
+    const best = candidateWords.reduce((bestScore, word) => Math.max(bestScore, scoreWord(queryWord, word)), 0);
+    if (best === 0) return 0;
+    score += best;
+  }
+  return score;
+}
+
 /**
  * Matches every query word against the searchable text, then ranks the
  * results so exact and prefix matches appear before forgiving typo matches.
  */
 export function fuzzySearch<T>(items: T[], query: string, getSearchText: (item: T) => string): T[] {
-  const queryWords = words(query);
+  const queryWords = toWords(query);
   if (queryWords.length === 0) return items;
 
   return items
     .map((item, index) => {
-      const candidateWords = words(getSearchText(item));
-      let score = 0;
-
-      for (const queryWord of queryWords) {
-        const bestWordScore = candidateWords.reduce(
-          (bestScore, candidateWord) => Math.max(bestScore, scoreWord(queryWord, candidateWord)),
-          0,
-        );
-        if (bestWordScore === 0) return null;
-        score += bestWordScore;
-      }
+      const score = scoreWords(queryWords, toWords(getSearchText(item)));
+      if (score === 0) return null;
 
       return { item, index, score };
     })

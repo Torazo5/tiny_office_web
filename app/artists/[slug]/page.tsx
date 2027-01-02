@@ -38,31 +38,28 @@ export default async function ArtistPage({ params }: ArtistPageProps) {
   return (
     <>
       <Header user={null} />
-      <main className="mx-auto w-full max-w-4xl p-4 sm:p-8">
-        <p className="mb-2 font-mono text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-          Artist
-        </p>
-        <h1 className="text-3xl font-bold text-foreground">{artist.artist}</h1>
-        <p className="mt-3 max-w-2xl text-[15px] leading-7 text-muted-foreground">
+      <main className="mx-auto w-full max-w-4xl px-4 pt-6 pb-16 sm:px-8">
+        <h1 className="text-[40px] leading-none font-extrabold tracking-[-0.045em] sm:text-[52px]">{artist.artist}</h1>
+        <p className="mt-3 max-w-2xl text-[19px] leading-relaxed text-muted-foreground">
           Explore {artist.artist} Tiny Desk concerts and listen to each set song by song in Tiny Office.
         </p>
 
         <section className="mt-10" aria-labelledby="artist-concerts-heading">
-          <h2 id="artist-concerts-heading" className="text-xl font-semibold text-foreground">
+          <h2 id="artist-concerts-heading" className="text-[25px] leading-tight font-extrabold">
             Tiny Desk concerts
           </h2>
-          <ul className="mt-4 divide-y divide-border rounded-xl border border-border">
+          <ul className="mt-3 -mx-3">
             {artist.performances.map((performance) => (
               <li key={performance.videoId}>
                 <Link
                   href={getConcertPath(performance)}
-                  className="flex items-center justify-between gap-4 px-4 py-4 transition-colors hover:bg-secondary/50 sm:px-5"
+                  className="flex items-center justify-between gap-4 rounded-lg px-3 py-3 transition-colors hover:bg-foreground/8"
                 >
                   <span className="min-w-0">
-                    <span className="block truncate text-[15px] font-semibold text-foreground">
+                    <span className="block truncate text-[20px] font-semibold tracking-[-0.02em]">
                       {getConcertName(performance)}
                     </span>
-                    <span className="mt-1 block text-[12.5px] text-muted-foreground">
+                    <span className="mt-1 block text-[15px] text-muted-foreground">
                       {performance.songs.length} {performance.songs.length === 1 ? "song" : "songs"}
                       {performance.date ? ` · ${performance.date}` : ""}
                     </span>

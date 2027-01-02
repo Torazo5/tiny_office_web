@@ -3,8 +3,9 @@
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { LoaderCircle } from "lucide-react";
-import { Input } from "@/components/ui/input";
 import { trackEvent } from "@/components/analytics";
+
+export const searchFieldClass = "h-10 w-full min-w-0 rounded-lg bg-foreground/11 px-3 text-[16px] font-medium placeholder:text-foreground/78 md:h-11 md:px-4 md:text-[17px]";
 
 export function SearchForm({ searchQuery }: { searchQuery: string }) {
   const router = useRouter();
@@ -17,7 +18,7 @@ export function SearchForm({ searchQuery }: { searchQuery: string }) {
       method="get"
       role="search"
       aria-busy={isSearching}
-      className="relative order-2 min-w-0 basis-full lg:order-none lg:flex-1 lg:basis-auto lg:max-w-[420px]"
+      className="relative min-w-0 flex-1 md:max-w-[340px]"
       onSubmit={(event) => {
         event.preventDefault();
         const value = new FormData(event.currentTarget).get("q");
@@ -26,15 +27,15 @@ export function SearchForm({ searchQuery }: { searchQuery: string }) {
         startSearch(() => router.push(query ? `/?q=${encodeURIComponent(query)}` : "/"));
       }}
     >
-      <Input
+      <input
         // Back and Forward change the query without a page load; show the one in use.
         key={searchQuery}
         type="search"
         name="q"
         defaultValue={searchQuery}
-        placeholder="Search performances, artists, songs"
-        className="bg-secondary"
-        aria-label="Search performances, artists, and songs"
+        placeholder="Find artist or song"
+        className={searchFieldClass}
+        aria-label="Find an artist or song"
       />
       {isSearching && (
         <LoaderCircle aria-hidden className="pointer-events-none absolute right-8 top-1/2 size-4 -translate-y-1/2 animate-spin text-primary" />

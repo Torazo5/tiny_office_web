@@ -18,7 +18,7 @@ export function PlaceholderThumb({
         className,
       )}
     >
-      <span className="font-mono text-[10px] tracking-wide text-muted-foreground">
+      <span className="font-mono text-[14px] tracking-wide text-muted-foreground">
         {label}
       </span>
     </div>

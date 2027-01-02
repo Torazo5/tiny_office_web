@@ -3,6 +3,14 @@
 Use this file for major errors and their outcomes. Do not include secrets,
 tokens, personal data, or full environment-variable values.
 
+### 2027-01-02 — Sign-in and admin access were too permissive
+
+- **Symptom and impact:** A login review found several weak spots: loose checks on the return address after sign-in, sign-in messages taken from the address, accounts without a confirmed email, and admin mode protected by a password alone. No misuse is known.
+- **Root cause / evidence:** Return addresses were compared as text instead of being read the way a browser reads them. Email sign-up had no confirmation or password reset. The admin check did not look at who was asking.
+- **Systems and files:** `lib/safe-next.ts`, `lib/admin-users.ts`, `lib/admin-session.ts`, `app/auth/`, `app/login/page.tsx`, `app/review/actions.ts`, `components/login-form.tsx`.
+- **Resolution / next action:** Google is the only way to sign in. Return addresses share one stricter check, and sign-in errors are fixed sentences. The server logs only Supabase's short error names, never the address or sign-in code. Admin mode needs an account listed in `ADMIN_USER_IDS` as well as the password, and ends on sign-out. The owner must set that variable before merging, and turn off the Email provider in Supabase after checking for email-only accounts.
+- **Verification:** `scripts/sign-in.test.mjs` covers return addresses and the admin list. Redirects, the error and the signed-out header were checked on a local production build. Real Google sign-in only works on the live address and must be tried after merging.
+
 ### 2027-01-02 — YouTube player froze after an autoplay hand-off (seen once)
 
 - **Symptom and impact:** While testing the player bar, the next concert stayed black and silent after autoplay, and pressing play did nothing.

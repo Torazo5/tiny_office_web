@@ -1,23 +1,23 @@
-import type { Metadata } from "next";
-import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Bricolage_Grotesque } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { PlayerBar } from "@/components/player-bar";
+import { PLAYER_BAR_STORAGE_KEY } from "@/lib/concert-playback";
 import { getSiteUrl } from "@/lib/site-url";
 import "./globals.css";
 
-// Fonts per the design handoff (IBM Plex Sans for UI text/headings, IBM
-// Plex Mono for numbers/timestamps/labels/kickers).
-const ibmPlexSans = IBM_Plex_Sans({
-  variable: "--font-sans",
+const bricolage = Bricolage_Grotesque({
+  variable: "--font-bricolage",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  axes: ["opsz"],
 });
 
-const ibmPlexMono = IBM_Plex_Mono({
-  variable: "--font-mono",
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-});
+/**
+ * After a refresh the player bar comes back. Making room for it before the
+ * first paint keeps the page from jumping when it does. A concert page decides
+ * for itself, because there the video can be on the page.
+ */
+const MAKE_ROOM_FOR_PLAYER = `try{if(sessionStorage.getItem("${PLAYER_BAR_STORAGE_KEY}")&&!location.pathname.startsWith("/video/"))document.documentElement.dataset.bar="video"}catch{}`;
 
 export const metadata: Metadata = {
   metadataBase: getSiteUrl(),
@@ -36,14 +36,25 @@ export const metadata: Metadata = {
   },
 };
 
+export const viewport: Viewport = {
+  themeColor: "#1f1410",
+  viewportFit: "cover",
+};
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`dark ${ibmPlexSans.variable} ${ibmPlexMono.variable} h-full antialiased`}
+      className={`dark ${bricolage.variable} h-full antialiased`}
+      // The script below may have added data-bar already.
+      suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: MAKE_ROOM_FOR_PLAYER }} />
+      </head>
       <body className="min-h-full flex flex-col">
         {children}
+        <div aria-hidden className="player-bar-space" />
         <PlayerBar />
         <Analytics />
       </body>

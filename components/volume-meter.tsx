@@ -39,7 +39,7 @@ export function VolumeMeter({
           }}
           aria-label={`Volume ${volume}%`}
         />
-        {!compact && <output className="w-8 text-right font-mono text-[11px] text-muted-foreground">{volume}%</output>}
+        {!compact && <output className="w-8 text-right font-mono text-[14px] text-muted-foreground">{volume}%</output>}
       </label>
     </div>
   );

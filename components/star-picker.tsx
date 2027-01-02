@@ -22,18 +22,18 @@ export function StarPicker({
             : "empty";
 
         return (
-          <span key={starNumber} className="relative inline-flex h-8 w-7 items-center justify-center">
+          <span key={starNumber} className="relative inline-flex h-11 w-10 items-center justify-center">
             <span
               aria-hidden
-              className={`pointer-events-none text-[22px] leading-none ${
+              className={`pointer-events-none text-[36px] leading-none ${
                 fill === "full"
                   ? "text-primary"
                   : fill === "half"
                     ? "bg-clip-text text-transparent"
-                    : "text-muted"
+                    : "text-foreground/25"
               }`}
               style={fill === "half" ? {
-                backgroundImage: "linear-gradient(to right, var(--primary) 50%, var(--muted) 50%)",
+                backgroundImage: "linear-gradient(to right, var(--primary) 50%, color-mix(in srgb, var(--foreground) 25%, transparent) 50%)",
               } : undefined}
             >
               ★
@@ -55,7 +55,7 @@ export function StarPicker({
           </span>
         );
       })}
-      <span className="ml-2 min-w-8 font-mono text-xs text-muted-foreground">
+      <span className="ml-2 min-w-8 font-mono text-[18px] text-muted-foreground">
         {value === null ? "—" : value.toFixed(1)}
       </span>
     </div>

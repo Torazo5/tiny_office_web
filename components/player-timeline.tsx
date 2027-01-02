@@ -1,9 +1,9 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PlayableConcert } from "@/lib/concert-playback";
 import { formatTime } from "@/lib/format";
-import { concertPlayback } from "@/lib/site-playback";
+import { concertPlayback, useConcertPlayback } from "@/lib/site-playback";
 import {
   buildTimeline,
   resolveTimelinePress,
@@ -13,15 +13,17 @@ import {
   type TimelineSection,
 } from "@/lib/song-timeline";
 
-const TITLE_MIN_WIDTH = 64;
+const TITLE_MIN_WIDTH = 56;
 const NUMBER_MIN_WIDTH = 16;
 const SEEK_KEYS: Record<string, number> = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5, PageDown: -30, PageUp: 30 };
 
 /**
  * The concert split into its songs. Pressing another song goes to its start;
- * inside the playing song, press or drag to any point.
+ * inside the playing song, press or drag to any point. `onPreview` gets a few
+ * words about what pressing here would do.
  */
-export function PlayerTimeline({ concert, time }: { concert: PlayableConcert; time: number }) {
+export function PlayerTimeline({ concert, onPreview }: { concert: PlayableConcert; onPreview: (text: string | null) => void }) {
+  const time = useConcertPlayback((state) => state.time);
   const trackRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const timeline = useMemo(() => buildTimeline(concert.songs, concert.duration, width), [concert, width]);
@@ -62,26 +64,25 @@ export function PlayerTimeline({ concert, time }: { concert: PlayableConcert; ti
     setPreview(null);
   }
 
-  function label() {
+  function describe() {
     if (!preview) return null;
     const song = songOf(preview.section);
     if (preview.section.kind === "talk") return `Talking, ${formatTime(preview.time)}`;
     if (!song) return `Go to ${formatTime(preview.time)}`;
     if (preview.section.start === current?.start) return `${song.title}, ${formatTime(preview.time - song.clipStart)}`;
-    return `Play ${song.title} (${formatTime(song.clipEnd - song.clipStart)})`;
+    return `Play ${song.title}`;
   }
 
+  const description = describe();
+  useEffect(() => onPreview(description), [description, onPreview]);
+
   return (
-    <div className="flex min-w-0 flex-col justify-end self-end [grid-area:timeline]">
-      <div className="flex h-5 items-start justify-between gap-3 text-[11px] leading-4 text-muted-foreground">
-        <span className="truncate font-medium text-foreground">{label()}</span>
-        <span className="shrink-0 font-mono">{formatTime(shownTime)} / {formatTime(concert.duration)}</span>
-      </div>
+    <div className="min-w-0 self-center [grid-area:timeline] md:mr-4 short:mr-0">
       <div
         ref={trackRef}
         role="group"
         aria-label="Songs in this concert"
-        className="relative h-10 cursor-pointer touch-pan-y select-none"
+        className="relative h-11 cursor-pointer touch-pan-y select-none short:h-10"
         onPointerDown={(event) => {
           if (event.button !== 0) return;
           const press = pressAt(event);
@@ -109,7 +110,7 @@ export function PlayerTimeline({ concert, time }: { concert: PlayableConcert; ti
           if (section.kind === "talk") {
             return (
               <div key={section.start} aria-hidden style={box} className="absolute inset-y-0 flex items-center px-px">
-                <span className={`w-full border-t border-dotted ${section === current ? "border-primary" : "border-muted-foreground/60"}`} />
+                <span className={`w-full border-t-2 border-dotted ${section === current ? "border-primary" : "border-foreground/45"}`} />
               </div>
             );
           }
@@ -143,24 +144,24 @@ export function PlayerTimeline({ concert, time }: { concert: PlayableConcert; ti
               }}
             >
               <span
-                className={`relative flex h-full items-center overflow-hidden rounded-[5px] px-1.5 text-left text-[11px] font-medium transition-colors ${
+                className={`relative flex h-full items-center overflow-hidden rounded-[5px] px-1.5 text-left text-[12px] font-semibold transition-colors duration-150 md:px-2 md:text-[14px] short:text-[12px] ${
                   isCurrent
-                    ? "bg-primary/25 text-foreground"
+                    ? "bg-[#e6d2b6] text-primary-foreground"
                     : isTargeted
-                      ? "bg-foreground/85 text-background"
-                      : "bg-foreground/15 text-foreground/80"
+                      ? "bg-foreground/35 text-foreground"
+                      : "bg-foreground/17 text-foreground"
                 }`}
               >
                 {isCurrent && (
                   <span
                     aria-hidden
-                    className="absolute inset-y-0 left-0 border-r-2 border-foreground bg-primary/55"
-                    style={{ width: `${Math.min(1, Math.max(0, progress)) * 100}%` }}
+                    className="absolute inset-0 origin-left bg-primary"
+                    style={{ transform: `scaleX(${Math.min(1, Math.max(0, progress))})` }}
                   />
                 )}
                 {section.width >= TITLE_MIN_WIDTH && <span className="relative truncate">{song?.title}</span>}
                 {section.width < TITLE_MIN_WIDTH && section.width >= NUMBER_MIN_WIDTH && song && (
-                  <span className="relative w-full text-center font-mono text-[10px]">{song.index}</span>
+                  <span className="relative w-full text-center font-mono text-[12px]">{song.index}</span>
                 )}
               </span>
             </button>

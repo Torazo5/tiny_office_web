@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { History, Shuffle } from "lucide-react";
+import { Check, History, Shuffle } from "lucide-react";
 import { AddToPlaylistButton } from "@/components/add-to-playlist-button";
 import { PlaylistPlayer } from "@/components/playlist-player";
 import { AdventurePlayFeatureHints, AdventureSetupFeatureHints } from "@/components/feature-hints";
@@ -113,15 +113,12 @@ function AdventureSetup({
   const [showRecentlyPlayed, setShowRecentlyPlayed] = useState(false);
 
   return (
-    <main className="p-4 sm:p-8">
-      <div className="mx-auto max-w-[920px]">
+    <main className="px-4 pt-6 pb-16 md:px-6 xl:px-10">
+      <div className="max-w-[1100px]">
         <div className="mb-8 flex flex-col items-start justify-between gap-5 sm:flex-row sm:gap-8">
           <div className="max-w-[650px]">
-            <div className="mb-2 font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">
-              Random listening
-            </div>
-            <h1 className="mb-2 text-[32px] font-bold text-foreground">Random pick</h1>
-            <p className="text-[14px] leading-relaxed text-muted-foreground">
+            <h1 className="text-[40px] leading-none font-extrabold tracking-[-0.045em] sm:text-[52px] mb-4">Random pick</h1>
+            <p className="text-[19px] leading-relaxed text-muted-foreground">
               Let Tiny Office choose what plays next. Set the kind of discovery you want, then press start for a shuffled queue.
             </p>
           </div>
@@ -129,16 +126,12 @@ function AdventureSetup({
             type="button"
             onClick={() => setShowRecentlyPlayed((isOpen) => !isOpen)}
             aria-expanded={showRecentlyPlayed}
-            className={`inline-flex shrink-0 items-center gap-2 rounded-lg border px-3.5 py-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
-              showRecentlyPlayed
-                ? "border-primary/50 bg-primary/10 text-primary"
-                : "border-input text-muted-foreground hover:border-primary/50 hover:text-foreground"
-            }`}
+            className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-4 text-[17px] font-semibold transition-colors ${showRecentlyPlayed ? "bg-primary text-primary-foreground" : "bg-foreground/10 hover:bg-foreground/20"}`}
           >
             <History aria-hidden className="size-4" />
             Recently played
             {recentlyPlayed.length > 0 && (
-              <span className="rounded-full bg-secondary px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+              <span className="font-mono opacity-70">
                 {recentlyPlayed.length}
               </span>
             )}
@@ -154,13 +147,13 @@ function AdventureSetup({
           />
         )}
 
-        <div data-feature-hint="adventure-options" className="grid gap-5 rounded-xl lg:grid-cols-2">
-          <section className="rounded-xl border border-border bg-card p-5">
-            <h2 className="mb-1 text-sm font-semibold text-foreground">What should we play?</h2>
-            <p className="mb-4 text-[12.5px] text-muted-foreground">Choose individual song clips or full Tiny Desk performances.</p>
+        <div data-feature-hint="adventure-options" className="grid gap-x-10 gap-y-8 rounded-xl lg:grid-cols-2">
+          <section>
+            <h2 className="text-[25px] leading-tight font-extrabold mb-1">What should we play?</h2>
+            <p className="mb-4 text-[16px] text-muted-foreground">Choose individual song clips or full Tiny Desk performances.</p>
             <div className="grid gap-3 sm:grid-cols-2">
               {([
-                ["songs", "Songs", "Jump between individual songs from the catalog."],
+                ["songs", "Songs", "Jump from song to song."],
                 ["videos", "Videos", "Play full performances in a random order."],
               ] as const).map(([value, label, description]) => (
                 <button
@@ -168,44 +161,23 @@ function AdventureSetup({
                   type="button"
                   aria-pressed={source === value}
                   onClick={() => onSourceChange(value)}
-                  className={`group relative min-h-[132px] cursor-pointer rounded-lg border-2 p-4 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-card active:translate-y-0 ${
-                    source === value
-                      ? "border-primary bg-primary/10 shadow-[0_0_0_1px_oklch(0.68_0.17_25_/_0.2)]"
-                      : "border-input bg-secondary/35 hover:-translate-y-0.5 hover:border-primary/60 hover:bg-secondary/70 hover:shadow-lg"
+                  className={`flex flex-col items-stretch justify-start rounded-xl p-4 text-left transition-[background-color,transform] duration-150 focus-visible:outline-3 active:scale-[0.98] ${
+                    source === value ? "bg-primary text-primary-foreground" : "bg-foreground/10 hover:bg-foreground/20"
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className={`text-sm font-semibold ${source === value ? "text-primary" : "text-foreground"}`}>
-                      {label}
-                    </div>
-                    <span
-                      aria-hidden
-                      className={`flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors ${
-                        source === value
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-muted-foreground/50 text-transparent group-hover:border-primary/70"
-                      }`}
-                    >
-                      <span className="text-[11px] font-bold leading-none">✓</span>
-                    </span>
-                  </div>
-                  <div className="mt-1 text-[12px] leading-relaxed text-muted-foreground">{description}</div>
-                  <div
-                    className={`mt-3 inline-flex items-center gap-1 text-[11px] font-semibold ${
-                      source === value ? "text-primary" : "text-muted-foreground group-hover:text-foreground"
-                    }`}
-                  >
-                    {source === value ? "Selected" : "Select"}
-                    <span aria-hidden className="text-sm leading-none transition-transform group-hover:translate-x-0.5">→</span>
-                  </div>
+                  <span className="flex items-center justify-between gap-3 text-[22px] font-extrabold tracking-[-0.03em]">
+                    {label}
+                    {source === value && <Check aria-hidden size={22} strokeWidth={3} />}
+                  </span>
+                  <span className="mt-1 block text-[16px] leading-snug opacity-80">{description}</span>
                 </button>
               ))}
             </div>
           </section>
 
-          <section className="rounded-xl border border-border bg-card p-5">
-            <h2 className="mb-1 text-sm font-semibold text-foreground">How should it play?</h2>
-            <p className="mb-4 text-[12.5px] text-muted-foreground">
+          <section>
+            <h2 className="text-[25px] leading-tight font-extrabold mb-1">How should it play?</h2>
+            <p className="mb-4 text-[16px] text-muted-foreground">
               Song-only mode matters most for videos: it skips the gaps between mapped songs.
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -218,52 +190,31 @@ function AdventureSetup({
                   type="button"
                   aria-pressed={mode === value}
                   onClick={() => onModeChange(value)}
-                  className={`group relative min-h-[132px] cursor-pointer rounded-lg border-2 p-4 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-card active:translate-y-0 ${
-                    mode === value
-                      ? "border-primary bg-primary/10 shadow-[0_0_0_1px_oklch(0.68_0.17_25_/_0.2)]"
-                      : "border-input bg-secondary/35 hover:-translate-y-0.5 hover:border-primary/60 hover:bg-secondary/70 hover:shadow-lg"
+                  className={`flex flex-col items-stretch justify-start rounded-xl p-4 text-left transition-[background-color,transform] duration-150 focus-visible:outline-3 active:scale-[0.98] ${
+                    mode === value ? "bg-primary text-primary-foreground" : "bg-foreground/10 hover:bg-foreground/20"
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className={`text-sm font-semibold ${mode === value ? "text-primary" : "text-foreground"}`}>
-                      {label}
-                    </div>
-                    <span
-                      aria-hidden
-                      className={`flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors ${
-                        mode === value
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-muted-foreground/50 text-transparent group-hover:border-primary/70"
-                      }`}
-                    >
-                      <span className="text-[11px] font-bold leading-none">✓</span>
-                    </span>
-                  </div>
-                  <div className="mt-1 text-[12px] leading-relaxed text-muted-foreground">{description}</div>
-                  <div
-                    className={`mt-3 inline-flex items-center gap-1 text-[11px] font-semibold ${
-                      mode === value ? "text-primary" : "text-muted-foreground group-hover:text-foreground"
-                    }`}
-                  >
-                    {mode === value ? "Selected" : "Select"}
-                    <span aria-hidden className="text-sm leading-none transition-transform group-hover:translate-x-0.5">→</span>
-                  </div>
+                  <span className="flex items-center justify-between gap-3 text-[22px] font-extrabold tracking-[-0.03em]">
+                    {label}
+                    {mode === value && <Check aria-hidden size={22} strokeWidth={3} />}
+                  </span>
+                  <span className="mt-1 block text-[16px] leading-snug opacity-80">{description}</span>
                 </button>
               ))}
             </div>
           </section>
         </div>
 
-        <div className="mt-5 flex flex-col items-start justify-between gap-4 rounded-xl border border-border bg-secondary/25 p-5 sm:flex-row sm:items-center">
+        <div className="mt-9 flex flex-col items-start justify-between gap-4 rounded-xl bg-card p-5 sm:flex-row sm:items-center">
           <div>
-            <p className="text-sm font-semibold text-foreground">
+            <p className="text-[17px] font-semibold text-foreground">
               {availableCount.toLocaleString()} {availableLabel} ready
             </p>
-            <p className="mt-1 text-[12.5px] text-muted-foreground">
+            <p className="mt-1 text-[15px] text-muted-foreground">
               You can save any pick to one of your private playlists while it plays.
             </p>
             {source === "songs" && (
-              <p className="mt-1 text-[12.5px] text-muted-foreground">
+              <p className="mt-1 text-[15px] text-muted-foreground">
                 Clips under one minute are skipped automatically.
               </p>
             )}
@@ -273,12 +224,8 @@ function AdventureSetup({
             onClick={onStart}
             disabled={availableCount === 0}
             data-feature-hint="adventure-start"
-            className="group relative inline-flex items-center gap-2 overflow-hidden rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-[0_0_18px_oklch(0.68_0.17_25_/_0.16)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_0_24px_oklch(0.68_0.17_25_/_0.28)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+            className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-4.5 text-[17px] font-bold text-primary-foreground transition-[transform,opacity] active:scale-[0.97] group relative gap-2 overflow-hidden duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
           >
-            <span
-              aria-hidden
-              className="pointer-events-none absolute inset-y-0 left-0 w-14 -translate-x-full skew-x-[-20deg] bg-white/20 transition-transform duration-700 group-hover:translate-x-[340%]"
-            />
             <Shuffle
               aria-hidden
               className="relative size-4 transition-transform duration-300 group-hover:rotate-6"
@@ -336,8 +283,8 @@ function AdventureSessionPlayer({
   const compatiblePlaylists = playlists.filter((playlist) => playlist.type === session.source);
 
   return (
-    <main className="p-4 sm:p-8">
-      <div className="mx-auto max-w-[920px]">
+    <main className="px-4 pt-6 pb-16 md:px-6 xl:px-10">
+      <div>
         <PlaylistPlayer
           tracks={session.tracks}
           placeName={`queue:${session.id}`}
@@ -354,8 +301,8 @@ function AdventureSessionPlayer({
           playButtonHintTarget="adventure-play"
           sidebarHeader={
             <div>
-              <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">
-                Random pick queue · {sourceLabel(session.source)} · {modeLabel(session.mode)}
+              <div className="text-[16px] font-semibold text-muted-foreground">
+                Random pick · {sourceLabel(session.source)} · {modeLabel(session.mode)}
               </div>
             </div>
           }
@@ -367,16 +314,12 @@ function AdventureSessionPlayer({
             type="button"
             onClick={() => setShowRecentlyPlayed((isOpen) => !isOpen)}
             aria-expanded={showRecentlyPlayed}
-            className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
-              showRecentlyPlayed
-                ? "border-primary/50 bg-primary/10 text-primary"
-                : "border-input text-muted-foreground hover:border-primary/50 hover:text-foreground"
-            }`}
+            className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-4 text-[17px] font-semibold transition-colors ${showRecentlyPlayed ? "bg-primary text-primary-foreground" : "bg-foreground/10 hover:bg-foreground/20"}`}
           >
             <History aria-hidden className="size-4" />
             Recently played
             {recentlyPlayed.length > 0 && (
-              <span className="rounded-full bg-secondary px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+              <span className="font-mono opacity-70">
                 {recentlyPlayed.length}
               </span>
             )}
@@ -384,12 +327,12 @@ function AdventureSessionPlayer({
           <button
             type="button"
             onClick={onRestart}
-            className="rounded-lg border border-input px-3.5 py-2 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+            className="inline-flex min-h-11 items-center justify-center rounded-lg bg-foreground/10 px-4 text-[16px] font-semibold transition-colors hover:bg-foreground/20"
           >
             Change settings
           </button>
           {currentItem && (
-            <div className="ml-auto shrink-0">
+            <div className="shrink-0">
               <AddToPlaylistButton
                 item={currentItem}
                 playlists={compatiblePlaylists}

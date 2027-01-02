@@ -9,8 +9,8 @@ export default async function PlaylistsPage() {
 
   return (
     <>
-      <Header showBack={true} />
-      <main className="p-4 sm:p-8">
+      <Header />
+      <main className="px-4 pt-6 pb-16 md:px-6 xl:px-10">
         <PlaylistLibrary playlists={playlists} userId={user?.id ?? null} />
       </main>
     </>

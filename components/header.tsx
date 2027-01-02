@@ -1,21 +1,18 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { AccountItems, AccountLink, AccountLinkWaiting, headerLinkClass, menuIconClass, menuItemClass, SignInItem, SignInLink } from "@/components/account-parts";
+import { CrateLogo } from "@/components/crate-logo";
+import { FeedbackDialog } from "@/components/feedback-dialog";
 import { HomeLink } from "@/components/home-link";
 import { SearchForm } from "@/components/search-form";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { SiteMenu } from "@/components/site-menu";
+import { StaticAccount } from "@/components/static-account";
+import { TruthRequestNotification } from "@/components/truth-request-notification";
+import { isAdminSession } from "@/lib/admin-session";
 import { getCurrentUser, hasSessionCookie } from "@/lib/auth";
 import { getUserProfile } from "@/lib/profile-data";
-import { TruthRequestNotification } from "@/components/truth-request-notification";
 import { getLatestResolvedTruthRequest } from "@/lib/review-data";
-import { isAdminSession } from "@/lib/admin-session";
-import { signOut } from "@/app/auth/actions";
-import { FeedbackButton } from "@/components/feedback-button";
-import { ArrowLeft, Dices, Heart, ListMusic, MessageSquarePlus, ShieldCheck } from "lucide-react";
-
-const navButtonClass =
-  "inline-flex min-h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-border bg-secondary/40 px-3 py-2 text-sm font-medium text-muted-foreground transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background active:translate-y-0";
-
-type HeaderUser = Awaited<ReturnType<typeof getCurrentUser>>;
+import { Dices, Info, ShieldCheck, ListMusic, MessageSquarePlus, Package } from "lucide-react";
 
 async function ResolvedRequestNotice() {
   const user = await getCurrentUser();
@@ -23,169 +20,85 @@ async function ResolvedRequestNotice() {
   return request ? <TruthRequestNotification request={request} /> : null;
 }
 
-async function AdminLink() {
+/** A session cookie can be out of date, so this waits for the real answer. */
+async function CurrentAccountLink() {
   const user = await getCurrentUser();
-  if (!user || !(await isAdminSession(user.id))) return null;
-  return (
-    <Link href="/review" className={`${navButtonClass} text-primary`}>
-      <ShieldCheck aria-hidden className="size-4" />
-      Admin dashboard
-    </Link>
-  );
+  return user ? <AccountLink {...await getUserProfile(user.id)} /> : <SignInLink />;
 }
 
-function LikedSongsLink() {
-  return (
-    <Link href="/liked-songs" className={navButtonClass}>
-      <Heart aria-hidden className="size-4" />
-      Liked songs
-    </Link>
-  );
-}
-
-/** A session cookie can be out of date; then the whole header turns signed out. */
-async function ConfirmedLikedSongsLink() {
-  return await getCurrentUser() ? <LikedSongsLink /> : null;
-}
-
-function SignInLink() {
-  return (
-    <Link
-      href="/login"
-      className="inline-flex min-h-9 items-center whitespace-nowrap rounded-lg border border-input px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground lg:px-4"
-    >
-      Sign in
-    </Link>
-  );
-}
-
-async function AccountMenu() {
+async function CurrentAccountItems() {
   const user = await getCurrentUser();
-  if (!user) return <SignInLink />;
-  const profile = await getUserProfile(user.id);
-  return (
-    <form action={signOut} className="flex items-center gap-2 lg:gap-3">
-      <Link
-        href="/profile"
-        className="flex min-h-9 items-center gap-2 rounded-lg px-1.5 py-1 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-        aria-label={`Open ${profile.displayName}'s profile`}
-      >
-        <Avatar size="sm">
-          <AvatarImage src={profile.avatarUrl} alt="" />
-          <AvatarFallback>{profile.displayName.slice(0, 1).toUpperCase()}</AvatarFallback>
-        </Avatar>
-        <span className="hidden max-w-[150px] truncate lg:inline">{profile.displayName}</span>
-        <span className="hidden text-xs text-muted-foreground/70 lg:inline">Profile</span>
-      </Link>
-      <button
-        type="submit"
-        className="min-h-9 whitespace-nowrap rounded-lg border border-input px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground lg:px-4"
-      >
-        Sign out
-      </button>
-    </form>
-  );
+  return user ? <AccountItems isAdmin={await isAdminSession(user.id)} /> : <SignInItem />;
 }
+
+export type HeaderUser = Awaited<ReturnType<typeof getCurrentUser>>;
 
 /**
- * Shared header, per the design handoff. Rendered explicitly at the top of
- * each page (not in the root layout) because the one variant prop that
- * changes per-screen — `progressLabel`, only used on the review flow — is
- * page-specific data a root layout can't easily see.
- *
- * Account details need several private reads, so they stream in and never hold
- * back the page. Pass `user={null}` on static pages, which cannot read cookies.
+ * The links and menu at the end of the header. Account details need private
+ * reads, so they stream in and never hold back the page. Pass `user={null}` on
+ * prebuilt pages, which cannot read cookies: there the browser asks for them.
  */
-export async function Header({
-  showBack = true,
-  progressLabel,
-  searchQuery = "",
-  user,
-}: {
-  showBack?: boolean;
+export async function HeaderNav({ user, isOverlay = false }: { user?: HeaderUser; isOverlay?: boolean }) {
+  const isPrebuilt = user === null;
+  const isSignedIn = !isPrebuilt && (user !== undefined || await hasSessionCookie());
+  return (
+    <>
+      {/* Takes the free space, so the links stay at the end. */}
+      <nav aria-label="Main" className="ml-auto hidden items-center lg:flex short:hidden">
+        <Link href="/random-pick" className={`${headerLinkClass} ${isOverlay ? "hidden min-[1240px]:inline-flex" : ""}`}>Random pick</Link>
+        <Link href="/playlists" className={`${headerLinkClass} ${isOverlay ? "hidden min-[1240px]:inline-flex" : ""}`}>Playlists</Link>
+        {isPrebuilt ? <StaticAccount part="link" />
+          : isSignedIn ? <Suspense fallback={<AccountLinkWaiting />}><CurrentAccountLink /></Suspense>
+          : <SignInLink />}
+      </nav>
+      <SiteMenu isOverlay={isOverlay}>
+        {!isOverlay && <HomeLink className={menuItemClass}><Package aria-hidden className={menuIconClass} />The crate</HomeLink>}
+        <Link href="/random-pick" className={menuItemClass}><Dices aria-hidden className={menuIconClass} />Random pick</Link>
+        <Link href="/playlists" className={menuItemClass}><ListMusic aria-hidden className={menuIconClass} />Playlists</Link>
+        {isPrebuilt ? <StaticAccount part="items" />
+          : isSignedIn ? <Suspense><CurrentAccountItems /></Suspense>
+          : <SignInItem />}
+        <Link href="/song-request" className={menuItemClass}><MessageSquarePlus aria-hidden className={menuIconClass} />Song request</Link>
+        <Link href="/about" className={menuItemClass}><Info aria-hidden className={menuIconClass} />About</Link>
+        <Link href="/privacy" className={menuItemClass}><ShieldCheck aria-hidden className={menuIconClass} />Privacy policy</Link>
+      </SiteMenu>
+      <FeedbackDialog />
+    </>
+  );
+}
+
+/** News about a listener's own timeline correction. */
+export async function HeaderNotices({ user }: { user?: HeaderUser }) {
+  const isSignedIn = user === undefined ? await hasSessionCookie() : Boolean(user);
+  return isSignedIn ? <Suspense><ResolvedRequestNotice /></Suspense> : null;
+}
+
+export const headerClass = "relative z-50 flex items-center gap-2.5 px-3 md:gap-5 md:px-6 xl:px-10 pt-[env(safe-area-inset-top)]";
+
+export function Logo({ isShort = false }: { /** Only the crate on narrow screens. */ isShort?: boolean }) {
+  return (
+    <HomeLink aria-label="Tiny Office, the crate" className="flex shrink-0 items-center gap-2 rounded-md text-[21px] leading-none font-extrabold tracking-[-0.03em] whitespace-nowrap md:gap-2.5 md:text-[26px]">
+      <CrateLogo className="size-[1.25em] max-md:size-8" />
+      <span className={isShort ? "hidden min-[900px]:inline" : "max-[419px]:hidden"}>Tiny Office</span>
+    </HomeLink>
+  );
+}
+
+/** The header of every page but the crate, which has its own version with more in it. */
+export function Header({ progressLabel, searchQuery = "", user }: {
   progressLabel?: string;
   searchQuery?: string;
   user?: HeaderUser;
 }) {
-  const isSignedIn = user === undefined ? await hasSessionCookie() : Boolean(user);
-
   return (
     <>
-      {isSignedIn && <Suspense><ResolvedRequestNotice /></Suspense>}
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-border px-4 py-3 lg:flex-nowrap lg:gap-6 lg:px-8 lg:py-4">
-      <HomeLink
-        className="order-1 shrink-0 font-sans text-[19px] font-bold tracking-tight text-foreground whitespace-nowrap lg:order-none"
-      >
-        Tiny<span className="text-primary">Office</span>
-      </HomeLink>
-
-      <nav className="order-3 flex min-w-0 basis-full items-center gap-2 overflow-x-auto pb-0.5 lg:order-none lg:basis-auto lg:py-0.5">
-        {showBack && (
-          <HomeLink
-            className={navButtonClass}
-          >
-            <ArrowLeft aria-hidden className="size-4" />
-            Browse
-          </HomeLink>
-        )}
-
-        <Link
-          href="/playlists"
-          className={navButtonClass}
-        >
-          <ListMusic aria-hidden className="size-4" />
-          Playlists
-        </Link>
-
-        <Link
-          href="/song-request"
-          className={navButtonClass}
-        >
-          <MessageSquarePlus aria-hidden className="size-4" />
-          Song request
-        </Link>
-
-        {isSignedIn && <Suspense fallback={<LikedSongsLink />}><ConfirmedLikedSongsLink /></Suspense>}
-
-        <Link
-          href="/random-pick"
-          className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-md border border-border bg-secondary/45 px-2.5 py-1.5 text-sm font-semibold text-foreground transition-colors hover:border-yellow-400/45 hover:bg-yellow-400/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-        >
-          <Dices
-            aria-hidden
-            className="size-4 text-yellow-400"
-            strokeWidth={2}
-          />
-          Random pick
-          <span className="rounded-full border border-yellow-400/35 bg-yellow-400/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wide text-yellow-300">
-            Recommended
-          </span>
-        </Link>
-
-        {isSignedIn && <Suspense><AdminLink /></Suspense>}
-      </nav>
-
-      <SearchForm searchQuery={searchQuery} />
-
-      <div className="hidden lg:block lg:flex-1" />
-
-      {progressLabel && (
-        <div className="hidden whitespace-nowrap rounded-full border border-border bg-secondary px-3 py-1.5 font-mono text-xs font-semibold text-muted-foreground lg:block">
-          {progressLabel}
-        </div>
-      )}
-
-      <div className="order-1 ml-auto flex shrink-0 items-center gap-2 lg:order-none lg:ml-0 lg:gap-3">
-      {isSignedIn ? (
-        <Suspense fallback={<div aria-hidden className="h-9 w-[7.5rem] animate-pulse rounded-lg bg-secondary/60 lg:w-[14rem]" />}>
-          <AccountMenu />
-        </Suspense>
-      ) : (
-        <SignInLink />
-      )}
-      </div>
+      <HeaderNotices user={user} />
+      <header className={`${headerClass} min-h-14 flex-wrap py-2 md:min-h-19`}>
+        <Logo />
+        <SearchForm searchQuery={searchQuery} />
+        {progressLabel && <span className="hidden font-mono text-[15px] font-semibold whitespace-nowrap text-muted-foreground xl:block">{progressLabel}</span>}
+        <HeaderNav user={user} />
       </header>
-      <FeedbackButton />
     </>
   );
 }

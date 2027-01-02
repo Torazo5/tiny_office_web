@@ -279,8 +279,8 @@ export function RevisionEditor({
     <div>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-foreground">{performance.artist}</h1>
-          <p className="text-[13px] text-muted-foreground">
+          <h1 className="text-[40px] leading-none font-extrabold tracking-[-0.045em] sm:text-[52px]">{performance.artist}</h1>
+          <p className="text-[16px] text-muted-foreground">
             {isAdmin
               ? request
                 ? `Reviewing a ${variant.name} main-truth request from ${request.requesterName}`
@@ -290,16 +290,16 @@ export function RevisionEditor({
         </div>
         <Link
           href={isAdmin ? "/review" : `/video/${performance.videoId}`}
-          className="rounded-lg border border-border px-3.5 py-2 text-[12.5px] font-medium text-muted-foreground hover:text-foreground"
+          className="rounded-lg border border-border px-3.5 py-2 text-[15px] font-medium text-muted-foreground hover:text-foreground"
         >
           {isAdmin ? "Admin dashboard" : "Back to performance"}
         </Link>
       </div>
 
-      <section className="mb-5 rounded-[10px] border border-primary/30 bg-primary/5 px-4 py-3">
-        <div className="text-[12px] font-semibold uppercase tracking-wide text-primary">Editing ground truth: {variant.name}</div>
-        <p className="mt-1 text-[12px] text-muted-foreground">{variant.description}</p>
-        <Link href={`/review/${performance.videoId}`} className="mt-2 inline-block text-[12px] font-medium text-primary hover:underline">Choose a different timeline</Link>
+      <section className="mb-5 rounded-[10px] bg-card px-4 py-3">
+        <div className="text-[15px] font-semibold text-primary">Editing ground truth: {variant.name}</div>
+        <p className="mt-1 text-[15px] text-muted-foreground">{variant.description}</p>
+        <Link href={`/review/${performance.videoId}`} className="mt-2 inline-block text-[15px] font-medium text-primary underline underline-offset-4 hover:text-foreground">Choose a different timeline</Link>
       </section>
 
       <div className="mb-4 flex justify-end gap-2">
@@ -310,7 +310,7 @@ export function RevisionEditor({
               setSavedEdits(null);
               setCurrentIndex(0);
             }}
-            className="rounded-lg border border-border px-3.5 py-2 text-[12.5px] font-medium text-muted-foreground hover:text-foreground"
+            className="rounded-lg border border-border px-3.5 py-2 text-[15px] font-medium text-muted-foreground hover:text-foreground"
           >
             Discard my edits
           </button>
@@ -319,7 +319,7 @@ export function RevisionEditor({
           <button
             type="button"
             onClick={addSong}
-            className="rounded-lg border border-primary/40 bg-primary/5 px-3.5 py-2 text-[12.5px] font-semibold text-primary hover:bg-primary/10"
+            className="rounded-lg bg-card px-3.5 py-2 text-[15px] font-semibold text-primary hover:bg-primary/10"
             aria-describedby="add-song-hint"
           >
             + Add song
@@ -327,7 +327,7 @@ export function RevisionEditor({
           <div
             id="add-song-hint"
             role="tooltip"
-            className="pointer-events-none absolute right-0 top-full z-10 mt-2 w-64 rounded-lg border border-border bg-card p-3 text-[11.5px] leading-relaxed text-muted-foreground opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+            className="pointer-events-none absolute right-0 top-full z-10 mt-2 w-64 rounded-lg bg-card p-3 text-[14px] leading-relaxed text-muted-foreground opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
           >
             Want to split a song? Add a song, then adjust its timestamps to define the two parts.
           </div>
@@ -335,23 +335,23 @@ export function RevisionEditor({
       </div>
 
       {isAdmin && requestComparison && (
-        <section className="mb-5 overflow-hidden rounded-[10px] border border-border bg-card">
+        <section className="mb-5 overflow-hidden rounded-[10px] bg-card">
           <div className="border-b border-border px-4 py-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div>
-                <h2 className="text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">Request comparison</h2>
-                <p className="mt-1 text-[12px] text-muted-foreground">
+                <h2 className="text-[25px] leading-tight font-extrabold">Request comparison</h2>
+                <p className="mt-1 text-[15px] text-muted-foreground">
                   Current ground truth versus the requested timeline. Choose which changes to apply, keep the current value, or edit the proposed values below.
                 </p>
               </div>
-              <span className="font-mono text-[11px] text-muted-foreground">
+              <span className="font-mono text-[14px] text-muted-foreground">
                 {acceptedRequestCount} of {changedRequestCount} changes selected
               </span>
             </div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[680px] text-left">
-              <thead className="bg-background/50 font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+              <thead className="bg-background/50 font-mono text-[14px] text-muted-foreground">
                 <tr>
                   <th className="px-4 py-2.5 font-semibold">Song</th>
                   <th className="px-4 py-2.5 font-semibold">Current ground truth</th>
@@ -363,37 +363,37 @@ export function RevisionEditor({
                 {requestComparison.map((item) => (
                   <tr key={item.index} className={`border-t border-border ${item.changed ? "bg-primary/[0.04]" : ""}`}>
                     <td className="px-4 py-3 align-top">
-                      <div className="font-mono text-[11px] text-muted-foreground">{item.index}</div>
-                      <div className={`mt-0.5 max-w-[190px] text-[12.5px] font-medium ${!item.proposedTitle ? "text-muted-foreground line-through" : !item.currentTitle ? "text-primary" : "text-foreground"}`}>
+                      <div className="font-mono text-[14px] text-muted-foreground">{item.index}</div>
+                      <div className={`mt-0.5 max-w-[190px] text-[15px] font-medium ${!item.proposedTitle ? "text-muted-foreground line-through" : !item.currentTitle ? "text-primary" : "text-foreground"}`}>
                         {item.proposedTitle ?? item.currentTitle ?? "Untitled song"}
                       </div>
                     </td>
-                    <td className="px-4 py-3 align-top font-mono text-[11px] text-muted-foreground">
+                    <td className="px-4 py-3 align-top font-mono text-[14px] text-muted-foreground">
                       {item.currentStart !== null && item.currentEnd !== null ? (
                         <>
                           <div>{formatTime(item.currentStart)} → {formatTime(item.currentEnd)}</div>
-                          <div className={`mt-1 font-sans text-[11px] ${item.currentConfirmed ? "text-success" : "text-primary"}`}>
+                          <div className={`mt-1 font-sans text-[14px] ${item.currentConfirmed ? "text-success" : "text-primary"}`}>
                             {item.currentConfirmed ? "Confirmed" : "Unconfirmed"}
                           </div>
                         </>
                       ) : (
-                        <span className="font-sans text-[11px] text-primary">Added in request</span>
+                        <span className="font-sans text-[14px] text-primary">Added in request</span>
                       )}
                     </td>
-                    <td className="px-4 py-3 align-top font-mono text-[11px] text-foreground">
+                    <td className="px-4 py-3 align-top font-mono text-[14px] text-foreground">
                       {item.proposedStart !== null && item.proposedEnd !== null ? (
                         <>
                           <div>{formatTime(item.proposedStart)} → {formatTime(item.proposedEnd)}</div>
-                          <div className={`mt-1 font-sans text-[11px] ${item.proposedConfirmed ? "text-success" : "text-primary"}`}>
+                          <div className={`mt-1 font-sans text-[14px] ${item.proposedConfirmed ? "text-success" : "text-primary"}`}>
                             {item.proposedConfirmed ? "Confirmed" : "Unconfirmed"}
                           </div>
                         </>
                       ) : (
-                        <span className="font-sans text-[11px] text-primary">Removed in request</span>
+                        <span className="font-sans text-[14px] text-primary">Removed in request</span>
                       )}
                     </td>
-                    <td className="px-4 py-3 align-top font-mono text-[11px] text-muted-foreground">
-                      {!item.changed && <div className="font-sans text-[11px] text-success">unchanged</div>}
+                    <td className="px-4 py-3 align-top font-mono text-[14px] text-muted-foreground">
+                      {!item.changed && <div className="font-sans text-[14px] text-success">unchanged</div>}
                       {item.currentStart !== null && item.proposedStart !== null && item.changed && (
                         <div>start {formatSignedTime(item.proposedStart - item.currentStart)}</div>
                       )}
@@ -416,7 +416,7 @@ export function RevisionEditor({
                             type="button"
                             onClick={() => setRequestDecisions((current) => ({ ...current, [item.index]: item.currentTitle && !item.proposedTitle ? "remove" : "accept" }))}
                             aria-pressed={item.currentTitle && !item.proposedTitle ? requestDecisions[item.index] === "remove" : requestDecisions[item.index] !== "keep"}
-                            className={`rounded-md border px-2 py-1 text-[11px] font-medium ${item.currentTitle && !item.proposedTitle ? requestDecisions[item.index] === "remove" : requestDecisions[item.index] !== "keep" ? "border-success/60 bg-success/10 text-success" : "border-input text-muted-foreground hover:text-foreground"}`}
+                            className={`rounded-md border px-2 py-1 text-[14px] font-medium ${item.currentTitle && !item.proposedTitle ? requestDecisions[item.index] === "remove" : requestDecisions[item.index] !== "keep" ? "border-success/60 bg-success/10 text-success" : "border-input text-muted-foreground hover:text-foreground"}`}
                           >
                             {item.currentTitle && !item.proposedTitle ? "Remove song" : "Apply request"}
                           </button>
@@ -424,7 +424,7 @@ export function RevisionEditor({
                             type="button"
                             onClick={() => setRequestDecisions((current) => ({ ...current, [item.index]: "keep" }))}
                             aria-pressed={requestDecisions[item.index] === "keep"}
-                            className={`rounded-md border px-2 py-1 text-[11px] font-medium ${requestDecisions[item.index] === "keep" ? "border-primary/60 bg-primary/10 text-primary" : "border-input text-muted-foreground hover:text-foreground"}`}
+                            className={`rounded-md border px-2 py-1 text-[14px] font-medium ${requestDecisions[item.index] === "keep" ? "border-primary/60 bg-primary/10 text-primary" : "border-input text-muted-foreground hover:text-foreground"}`}
                           >
                             Keep current
                           </button>
@@ -453,11 +453,11 @@ export function RevisionEditor({
               key={item.index}
               type="button"
               onClick={() => setCurrentIndex(index)}
-              className={`shrink-0 rounded-lg px-3 py-2 text-left text-[12px] ${
+              className={`shrink-0 rounded-lg px-3 py-2 text-left text-[15px] ${
                 index === currentIndex ? "bg-secondary text-foreground" : "text-muted-foreground hover:bg-secondary/60"
               }`}
             >
-              <span className="font-mono">{item.index}</span> {item.title} {item.removed && <span className="text-[10px] uppercase text-primary">(removed)</span>}
+              <span className="font-mono">{item.index}</span> {item.title} {item.removed && <span className="text-[14px] text-primary">(removed)</span>}
               {changed && <span className="ml-1 text-primary">●</span>}
             </button>
           );
@@ -475,34 +475,34 @@ export function RevisionEditor({
             duration={performance.duration}
           />
 
-          <div data-feature-hint="timeline-boundaries" className="rounded-[10px] border border-border bg-card p-5">
+          <div data-feature-hint="timeline-boundaries" className="rounded-[10px] bg-card p-5">
             <div className="flex items-end justify-between gap-3">
-              <label className="min-w-0 flex-1 text-[12px] font-medium text-muted-foreground">
+              <label className="min-w-0 flex-1 text-[15px] font-medium text-muted-foreground">
                 Song title
                 <input
                   value={song.title}
                   onChange={(event) => updateTitle(song.index, event.target.value)}
                   maxLength={200}
                   aria-label={`${song.title} title`}
-                  className="mt-1 h-9 w-full rounded-lg border border-input bg-background px-2.5 text-[15px] font-semibold text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className="mt-1 h-11 w-full rounded-lg border border-input bg-background px-2.5 text-[18px] font-semibold text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
                 />
               </label>
               <button
                 type="button"
                 onClick={() => setSongRemoved(song.index, true)}
-                className="shrink-0 rounded-lg border border-primary/40 px-3 py-2 text-[12px] font-medium text-primary hover:bg-primary/5"
+                className="shrink-0 rounded-lg border border-primary/40 px-3 py-2 text-[15px] font-medium text-primary hover:bg-primary/5"
               >
                 Remove song
               </button>
             </div>
-            <div className="font-mono text-xs text-muted-foreground mb-4.5">
+            <div className="font-mono text-[15px] text-muted-foreground mb-4.5">
               current clip {formatTime(currentStart)} &ndash; {formatTime(currentEnd)}
             </div>
 
             {isAdmin && (
               <div className="mb-4 rounded-lg border border-border bg-background/50 p-3">
-                <div className="text-[12px] font-semibold text-foreground">Boundary status</div>
-                <p className="mt-1 text-[11.5px] text-muted-foreground">
+                <div className="text-[15px] font-semibold text-foreground">Boundary status</div>
+                <p className="mt-1 text-[14px] text-muted-foreground">
                   Mark this boundary confirmed only when you trust both timestamps.
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={`${song.title} boundary status`}>
@@ -510,7 +510,7 @@ export function RevisionEditor({
                     type="button"
                     aria-pressed={song.confirmed}
                     onClick={() => updateConfirmation(song.index, true)}
-                    className={`rounded-lg border px-3 py-1.5 text-[12px] font-medium ${song.confirmed ? "border-success/60 bg-success/10 text-success" : "border-input text-muted-foreground hover:text-foreground"}`}
+                    className={`rounded-lg border px-3 py-1.5 text-[15px] font-medium ${song.confirmed ? "border-success/60 bg-success/10 text-success" : "border-input text-muted-foreground hover:text-foreground"}`}
                   >
                     Confirmed
                   </button>
@@ -518,7 +518,7 @@ export function RevisionEditor({
                     type="button"
                     aria-pressed={!song.confirmed}
                     onClick={() => updateConfirmation(song.index, false)}
-                    className={`rounded-lg border px-3 py-1.5 text-[12px] font-medium ${!song.confirmed ? "border-primary/60 bg-primary/10 text-primary" : "border-input text-muted-foreground hover:text-foreground"}`}
+                    className={`rounded-lg border px-3 py-1.5 text-[15px] font-medium ${!song.confirmed ? "border-primary/60 bg-primary/10 text-primary" : "border-input text-muted-foreground hover:text-foreground"}`}
                   >
                     Unconfirmed
                   </button>
@@ -527,52 +527,52 @@ export function RevisionEditor({
             )}
 
             <Waveform durationSec={performance.duration} clipStart={currentStart} clipEnd={currentEnd} />
-            <div className="flex justify-between mt-1.5 font-mono text-[11px] text-muted-foreground/70">
+            <div className="flex justify-between mt-1.5 font-mono text-[14px] text-muted-foreground/70">
               <span>0:00</span>
               <span>{formatTime(performance.duration)}</span>
             </div>
 
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              <label className="text-[12px] font-medium text-muted-foreground">
+              <label className="text-[15px] font-medium text-muted-foreground">
                 Start time
                 <input
                   value={song.clipStart}
                   onChange={(event) => updateSong(song.index, "clipStart", event.target.value)}
                   inputMode="decimal"
                   aria-label={`${song.title} start time`}
-                  className="mt-1 h-9 w-full rounded-lg border border-input bg-background px-2.5 font-mono text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className="mt-1 h-11 w-full rounded-lg border border-input bg-background px-2.5 font-mono text-[17px] text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
                 />
               </label>
-              <label className="text-[12px] font-medium text-muted-foreground">
+              <label className="text-[15px] font-medium text-muted-foreground">
                 End time
                 <input
                   value={song.clipEnd}
                   onChange={(event) => updateSong(song.index, "clipEnd", event.target.value)}
                   inputMode="decimal"
                   aria-label={`${song.title} end time`}
-                  className="mt-1 h-9 w-full rounded-lg border border-input bg-background px-2.5 font-mono text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className="mt-1 h-11 w-full rounded-lg border border-input bg-background px-2.5 font-mono text-[17px] text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
                 />
               </label>
             </div>
 
             <div className="mt-4 flex flex-wrap gap-2">
-              <button type="button" onClick={() => nudge("clipStart", -TIMELINE_NUDGE_SECONDS)} className="rounded-lg border border-input px-3 py-2 text-[12px] text-muted-foreground hover:text-foreground">Start −5s</button>
-              <button type="button" onClick={() => nudge("clipStart", TIMELINE_NUDGE_SECONDS)} className="rounded-lg border border-input px-3 py-2 text-[12px] text-muted-foreground hover:text-foreground">Start +5s</button>
-              <button type="button" onClick={() => nudge("clipEnd", -TIMELINE_NUDGE_SECONDS)} className="rounded-lg border border-input px-3 py-2 text-[12px] text-muted-foreground hover:text-foreground">End −5s</button>
-              <button type="button" onClick={() => nudge("clipEnd", TIMELINE_NUDGE_SECONDS)} className="rounded-lg border border-input px-3 py-2 text-[12px] text-muted-foreground hover:text-foreground">End +5s</button>
+              <button type="button" onClick={() => nudge("clipStart", -TIMELINE_NUDGE_SECONDS)} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-foreground/10 px-4 text-[16px] font-semibold transition-colors hover:bg-foreground/20">Start −5s</button>
+              <button type="button" onClick={() => nudge("clipStart", TIMELINE_NUDGE_SECONDS)} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-foreground/10 px-4 text-[16px] font-semibold transition-colors hover:bg-foreground/20">Start +5s</button>
+              <button type="button" onClick={() => nudge("clipEnd", -TIMELINE_NUDGE_SECONDS)} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-foreground/10 px-4 text-[16px] font-semibold transition-colors hover:bg-foreground/20">End −5s</button>
+              <button type="button" onClick={() => nudge("clipEnd", TIMELINE_NUDGE_SECONDS)} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-foreground/10 px-4 text-[16px] font-semibold transition-colors hover:bg-foreground/20">End +5s</button>
             </div>
           </div>
         </div>
       )}
 
       {song?.removed && (
-        <div className="rounded-[10px] border border-primary/30 bg-primary/5 p-5">
-          <div className="text-[15px] font-semibold text-foreground">{song.title}</div>
-          <p className="mt-1 text-[12px] text-muted-foreground">This song is removed from the revision and will not be included when it is submitted.</p>
+        <div className="rounded-[10px] bg-card p-5">
+          <div className="text-[18px] font-semibold text-foreground">{song.title}</div>
+          <p className="mt-1 text-[15px] text-muted-foreground">This song is removed from the revision and will not be included when it is submitted.</p>
           <button
             type="button"
             onClick={() => setSongRemoved(song.index, false)}
-            className="mt-4 rounded-lg border border-border px-3.5 py-2 text-[12px] font-medium text-muted-foreground hover:text-foreground"
+            className="mt-4 rounded-lg border border-border px-3.5 py-2 text-[15px] font-medium text-muted-foreground hover:text-foreground"
           >
             Restore song
           </button>
@@ -580,8 +580,8 @@ export function RevisionEditor({
       )}
 
       <div className="mt-4 flex justify-between">
-        <button type="button" onClick={() => setCurrentIndex(Math.max(0, currentIndex - 1))} disabled={currentIndex === 0} className="rounded-lg border border-border px-3.5 py-2 text-[13px] text-muted-foreground disabled:opacity-40">← Previous song</button>
-        <button type="button" onClick={() => setCurrentIndex(Math.min(songs.length - 1, currentIndex + 1))} disabled={songs.length === 0 || currentIndex >= songs.length - 1} className="rounded-lg border border-border px-3.5 py-2 text-[13px] text-muted-foreground disabled:opacity-40">Next song →</button>
+        <button type="button" onClick={() => setCurrentIndex(Math.max(0, currentIndex - 1))} disabled={currentIndex === 0} className="rounded-lg border border-border px-3.5 py-2 text-[16px] text-muted-foreground disabled:opacity-40">← Previous song</button>
+        <button type="button" onClick={() => setCurrentIndex(Math.min(songs.length - 1, currentIndex + 1))} disabled={songs.length === 0 || currentIndex >= songs.length - 1} className="rounded-lg border border-border px-3.5 py-2 text-[16px] text-muted-foreground disabled:opacity-40">Next song →</button>
       </div>
 
       <form className="mt-5 border-t border-border pt-5">
@@ -596,14 +596,14 @@ export function RevisionEditor({
 
         <div className="grid gap-3 sm:grid-cols-2">
           {!isAdmin && (
-            <label className="text-[12px] font-medium text-muted-foreground">
+            <label className="text-[15px] font-medium text-muted-foreground">
               Preset name
-              <input name="preset_name" placeholder="My extended endings" maxLength={80} className="mt-1 h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
+              <input name="preset_name" placeholder="My extended endings" maxLength={80} className="mt-1 h-11 w-full rounded-lg border border-input bg-background px-2.5 text-[17px] text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
             </label>
           )}
-          <label className="text-[12px] font-medium text-muted-foreground">
+          <label className="text-[15px] font-medium text-muted-foreground">
             {isAdmin ? "Resolution note" : "Note (optional)"}
-            <input name={isAdmin ? "resolution_note" : "note"} maxLength={1000} placeholder={isAdmin ? "What changed?" : "Why this timeline works for you"} className="mt-1 h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
+            <input name={isAdmin ? "resolution_note" : "note"} maxLength={1000} placeholder={isAdmin ? "What changed?" : "Why this timeline works for you"} className="mt-1 h-11 w-full rounded-lg border border-input bg-background px-2.5 text-[17px] text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
           </label>
         </div>
 
@@ -611,11 +611,11 @@ export function RevisionEditor({
           <div className="mt-4 flex flex-wrap items-center gap-2">
             {isSignedIn ? (
               <>
-                <button formAction={presetAction} type="submit" disabled={isPending} className="rounded-lg border border-input px-3.5 py-2 text-[13px] font-medium text-muted-foreground hover:text-foreground disabled:opacity-60">{presetPending ? "Publishing…" : `Publish ${variant.name} preset`}</button>
-                <button formAction={truthAction} type="submit" disabled={isPending} className="rounded-lg bg-primary px-3.5 py-2 text-[13px] font-semibold text-primary-foreground disabled:opacity-60">{truthPending ? "Sending…" : `Submit ${variant.name} correction`}</button>
+                <button formAction={presetAction} type="submit" disabled={isPending} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-foreground/10 px-4 text-[16px] font-semibold transition-colors hover:bg-foreground/20 disabled:opacity-60">{presetPending ? "Publishing…" : `Publish ${variant.name} preset`}</button>
+                <button formAction={truthAction} type="submit" disabled={isPending} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-4.5 text-[17px] font-bold text-primary-foreground transition-[transform,opacity] active:scale-[0.97] disabled:opacity-60">{truthPending ? "Sending…" : `Submit ${variant.name} correction`}</button>
               </>
             ) : (
-              <Link href={`/login?next=${encodeURIComponent(`/review/${performance.videoId}`)}`} className="rounded-lg bg-primary px-3.5 py-2 text-[13px] font-semibold text-primary-foreground">Sign in to submit</Link>
+              <Link href={`/login?next=${encodeURIComponent(`/review/${performance.videoId}`)}`} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-4.5 text-[17px] font-bold text-primary-foreground transition-[transform,opacity] active:scale-[0.97]">Sign in to submit</Link>
             )}
           </div>
         )}
@@ -625,26 +625,26 @@ export function RevisionEditor({
             {request ? (
               request.status === "pending" ? (
                 <>
-                  <button formAction={resolveAction} type="submit" onClick={() => { if (resolveDecisionRef.current) resolveDecisionRef.current.value = "approve"; }} disabled={isPending} className="rounded-lg bg-primary px-3.5 py-2 text-[13px] font-semibold text-primary-foreground disabled:opacity-60">{resolvePending ? "Applying…" : "Apply selected changes"}</button>
-                  <button formAction={resolveAction} type="submit" onClick={() => { if (resolveDecisionRef.current) resolveDecisionRef.current.value = "reject"; }} disabled={isPending} className="rounded-lg border border-primary/50 px-3.5 py-2 text-[13px] font-medium text-primary disabled:opacity-60">Reject request</button>
+                  <button formAction={resolveAction} type="submit" onClick={() => { if (resolveDecisionRef.current) resolveDecisionRef.current.value = "approve"; }} disabled={isPending} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-4.5 text-[17px] font-bold text-primary-foreground transition-[transform,opacity] active:scale-[0.97] disabled:opacity-60">{resolvePending ? "Applying…" : "Apply selected changes"}</button>
+                  <button formAction={resolveAction} type="submit" onClick={() => { if (resolveDecisionRef.current) resolveDecisionRef.current.value = "reject"; }} disabled={isPending} className="rounded-lg border border-primary/50 px-3.5 py-2 text-[16px] font-medium text-primary disabled:opacity-60">Reject request</button>
                 </>
               ) : (
-                <span className="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">Request already {request.status}</span>
+                <span className="font-mono text-[14px] text-muted-foreground">Request already {request.status}</span>
               )
             ) : (
-              <button formAction={saveAction} type="submit" disabled={isPending} className="rounded-lg bg-primary px-3.5 py-2 text-[13px] font-semibold text-primary-foreground disabled:opacity-60">{savePending ? "Saving…" : "Save as main truth"}</button>
+              <button formAction={saveAction} type="submit" disabled={isPending} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-4.5 text-[17px] font-bold text-primary-foreground transition-[transform,opacity] active:scale-[0.97] disabled:opacity-60">{savePending ? "Saving…" : "Save as main truth"}</button>
             )}
           </div>
         )}
-        {message?.error && <p className="mt-3 text-sm text-primary">{message.error}</p>}
-        {message?.success && <p className="mt-3 text-sm text-success">{message.success}</p>}
+        {message?.error && <p className="mt-3 text-[17px] text-destructive">{message.error}</p>}
+        {message?.success && <p className="mt-3 text-[17px] text-success">{message.success}</p>}
       </form>
 
       {!isAdmin && (
         <div className="mt-8 border-t border-border pt-4">
-          <div className="text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">Admin access</div>
-          <p className="mt-1 text-[12px] text-muted-foreground">Admins can review requests and update main truth from the dashboard.</p>
-          <Link href={`/review/${performance.videoId}?admin=1`} className="mt-2 inline-block text-[12.5px] font-medium text-primary hover:underline">I am an admin →</Link>
+          <div className="text-[15px] font-semibold text-muted-foreground">Admin access</div>
+          <p className="mt-1 text-[15px] text-muted-foreground">Admins can review requests and update main truth from the dashboard.</p>
+          <Link href={`/review/${performance.videoId}?admin=1`} className="mt-2 inline-block text-[15px] font-medium text-primary underline underline-offset-4 hover:text-foreground">I am an admin →</Link>
         </div>
       )}
       <TimelineFeatureHints />

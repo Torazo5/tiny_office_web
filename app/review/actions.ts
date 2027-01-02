@@ -4,7 +4,7 @@ import { randomUUID, timingSafeEqual } from "node:crypto";
 import { revalidatePath, updateTag } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { endAdminSession, isAdminSession, startAdminSession } from "@/lib/admin-session";
+import { endAdminSession, isAdminSession, mayBeAdmin, startAdminSession } from "@/lib/admin-session";
 import { PUBLIC_CATALOG_CACHE_TAG, concertCommunityCacheTag } from "@/lib/data";
 import { formatProfileLabel, getUserProfile } from "@/lib/profile-data";
 import { getAdminTruthRequest, getPerformanceForRevision } from "@/lib/review-data";
@@ -255,6 +255,8 @@ export async function unlockAdmin(
 ): Promise<ReviewActionState> {
   const { user } = await getAuthenticatedUser();
   if (!user) return { error: "Sign in before unlocking admin mode." };
+  // Before the password is looked at, so nobody else can try passwords.
+  if (!mayBeAdmin(user.id)) return { error: "This account does not have admin access." };
 
   const password = formData.get("password");
   const expected = process.env.ADMIN_PASSWORD;
