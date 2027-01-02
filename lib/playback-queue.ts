@@ -1,4 +1,5 @@
 import type { PlayableConcert, PlayableSong } from "@/lib/concert-playback";
+import { isAtConcertEnd } from "@/lib/playback-place";
 
 /** One song (by its number in the concert), or a whole concert when `song` is null. */
 export type QueueItem = { videoId: string; song: number | null };
@@ -31,6 +32,12 @@ export function queueTarget(queue: PlaybackQueue, position = queue.position): Qu
   if (item.song === null) return { item, concert, song: null, start: firstSongStart(concert), end: concert.duration };
   const song = concert.songs.find((candidate) => candidate.index === item.song);
   return song && isPlayableSong(song) ? { item, concert, song, start: song.clipStart, end: song.clipEnd } : null;
+}
+
+/** Where an item picks up again. Left at its very end, it starts over; anywhere else, also in the talk, it stays there. */
+export function resumeTime({ concert, song, start, end }: QueueTarget, time: number) {
+  if (song && time < Math.min(end, concert.duration) - 1) return time;
+  return isAtConcertEnd(time, concert.duration) || (song && time <= end + 2) ? start : time;
 }
 
 /** The nearest item that can play, starting at `from` and looking one way. */

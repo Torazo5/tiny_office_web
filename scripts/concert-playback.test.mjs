@@ -482,6 +482,79 @@ test("a refresh brings back the queue, its place and the settings", async (t) =>
   assert.equal(place(second)[0], "a");
 });
 
+test("a refresh near the end of a concert keeps the queued item", async (t) => {
+  // Song 2 ends with its concert here, so its last seconds are also the concert's.
+  const ending = { ...concert("a"), songs: [song(1, 10, 100), song(2, 120, 300)] };
+  const withEnding = (queue) => ({ ...queue, concerts: { ...queue.concerts, a: ending } });
+  const cases = [
+    ["inside the last song", withEnding(songQueue("a2", "b1")), 297, ["a", 2, true, false, 297], false],
+    ["last song finished", withEnding(songQueue("a2", "b1")), 300, ["a", 2, true, false, 120], false],
+    ["talk at the very end", songQueue("a2", "b1"), 298, ["a", 2, true, false, 120], false],
+    ["whole concert", concertQueue("a", "b"), 290, ["a", null, true, false, 290], false],
+    ["whole concert at its end", concertQueue("a", "b"), 298, ["a", null, true, false, 10], false],
+  ];
+  for (const [name, queue, time, expected, isBetweenSongs] of cases) {
+    const first = setup(t, undefined, { autoplay: false });
+    first.playback.startQueue({ ...queue, position: 0 });
+    await first.ready();
+    if (time === 300) {
+      first.playback.seek(299);
+      await first.run(3);
+      assert.equal(first.playback.getState().time, 300, name);
+    } else {
+      first.playback.seek(time);
+      first.playback.pause();
+    }
+    first.playback.save();
+    t.mock.timers.reset();
+    t.mock.restoreAll();
+    const second = setup(t, first.storage, null);
+    second.playback.hydrate();
+    assert.deepEqual([name, place(second), second.playback.getState().isBetweenSongs], [name, expected, isBetweenSongs]);
+    t.mock.timers.reset();
+    t.mock.restoreAll();
+  }
+});
+
+test("a waiting queue picks up inside its item, and starts an item over that had ended", async (t) => {
+  for (const [name, queue, time, expected] of [
+    ["whole concert", concertQueue("a", "b"), 200, 200],
+    ["whole concert at its end", concertQueue("a", "b"), 298, 10],
+    ["whole concert finished", concertQueue("a", "b"), 300, 10],
+    ["inside the last song", songQueue("a2", "b1"), 285, 285],
+    ["talk at the very end", songQueue("a2", "b1"), 298, 120],
+  ]) {
+    const player = setup(t, undefined, { autoplay: false });
+    player.playback.startQueue(queue);
+    await player.ready();
+    if (time === 300) player.end();
+    else player.playback.seek(time);
+    player.playback.pause();
+    player.playback.play(concert("d"), 10);
+    player.playback.resumeQueue();
+    assert.deepEqual([name, ...place(player)], [name, "a", queue.items[0].song, true, true, expected]);
+    t.mock.timers.reset();
+    t.mock.restoreAll();
+  }
+});
+
+test("a concert outside a queue, left at its very end, starts over after a refresh", async (t) => {
+  for (const [time, expected] of [[290, 290], [298, 0], [300, 0]]) {
+    const first = setup(t);
+    first.playback.play(concert("a"), time);
+    await first.ready();
+    first.playback.pause();
+    first.playback.save();
+    t.mock.timers.reset();
+    t.mock.restoreAll();
+    const second = setup(t, first.storage, null);
+    second.playback.hydrate();
+    assert.deepEqual(place(second), ["a", null, false, false, expected]);
+    t.mock.timers.reset();
+    t.mock.restoreAll();
+  }
+});
+
 test("settings are shared by everything played, and account defaults never undo a choice", async (t) => {
   const player = setup(t, undefined, null);
   const { playback } = player;

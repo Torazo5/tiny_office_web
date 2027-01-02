@@ -5,11 +5,15 @@ const END_SECONDS = 5;
 /** Where a listener was. Read back from browser storage, so every field is checked. */
 export type ConcertPlace = { time: number };
 
+export function isAtConcertEnd(time: number, duration: number) {
+  return time >= duration - END_SECONDS;
+}
+
 export function parseConcertPlace(value: unknown, duration: number): ConcertPlace | null {
   const time = (value as Partial<ConcertPlace> | null | undefined)?.time;
   if (typeof time !== "number" || !Number.isFinite(time) || time < 0) return null;
   // Someone who left at the very end wants to hear it again, not its last second.
-  return { time: time >= duration - END_SECONDS ? 0 : time };
+  return { time: isAtConcertEnd(time, duration) ? 0 : time };
 }
 
 export type QueuePlace = { track: string; time: number; isLooping: boolean; shuffle: { order: string[]; position: number } | null };

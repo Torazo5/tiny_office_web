@@ -65,6 +65,8 @@ Random pick gives the site player a shuffled queue of songs or whole concerts:
 - **Videos YouTube refuses are skipped**, also with autoplay off. After five in a
   row it stops and says so.
 - A refresh brings back the queue, paused, at the same point. At its end it stops.
+- A song or concert left at its very end starts over, after a refresh and under
+  "Pick up where you left off". The queue never changes to another song by itself.
 - Songs under a minute are left out, because such short times are rarely right.
 
 ## What still stops the music

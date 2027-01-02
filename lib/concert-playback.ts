@@ -7,6 +7,7 @@ import {
   insertNext,
   queueTarget,
   replaceConcert,
+  resumeTime,
   songAtTime,
   type PlaybackQueue,
   type QueueItem,
@@ -128,13 +129,15 @@ function isPlayableConcert(value: unknown): value is PlayableConcert {
       song && typeof song.title === "string" && Number.isFinite(song.index) && Number.isFinite(song.clipStart) && Number.isFinite(song.clipEnd));
 }
 
+/** `time` is exactly where it was left: what the very end means depends on what was playing. */
 export type SavedPlayback = { concert: PlayableConcert; time: number; isQueuePlaying: boolean };
 
 export function parseSavedPlayback(text: string | null): SavedPlayback | null {
   const saved = parseJson(text) as Partial<SavedPlayback> | null;
   if (!isPlayableConcert(saved?.concert)) return null;
-  const time = parseConcertPlace(saved, saved.concert.duration)?.time;
-  return time === undefined ? null : { concert: saved.concert, time, isQueuePlaying: saved.isQueuePlaying === true };
+  const { time } = saved;
+  if (typeof time !== "number" || !Number.isFinite(time) || time < 0) return null;
+  return { concert: saved.concert, time, isQueuePlaying: saved.isQueuePlaying === true };
 }
 
 export function parseSavedQueue(text: string | null, placeText: string | null): PlaybackQueue | null {
@@ -269,11 +272,9 @@ export class ConcertPlayback {
     const { queue } = this.state;
     const target = saved.isQueuePlaying && queue ? queueTarget(queue) : null;
     if (queue && target?.concert.videoId === saved.concert.videoId) {
-      // At its very end the song starts over. Anywhere else, also in the talk, it stays there.
-      const isInside = !target.song || saved.time < target.end - 1 || saved.time > target.end + 2;
-      this.load(saved.concert, isInside ? saved.time : target.start, { shouldPlay: false, queue });
+      this.load(saved.concert, resumeTime(target, saved.time), { shouldPlay: false, queue });
     } else {
-      this.load(saved.concert, saved.time, { shouldPlay: false });
+      this.load(saved.concert, parseConcertPlace(saved, saved.concert.duration)?.time ?? 0, { shouldPlay: false });
     }
     this.set({ isStarted: true, isHydrated: true });
     void this.prepareNext();
@@ -374,7 +375,9 @@ export class ConcertPlayback {
   /** Carries on with a queue that stepped aside. */
   resumeQueue() {
     const { queue, isQueuePlaying } = this.state;
-    if (queue && !isQueuePlaying) this.playItem(queue, queue.position, { time: queue.resumeAt });
+    const target = queue && !isQueuePlaying ? queueTarget(queue) : null;
+    if (!queue || !target) return;
+    this.playItem(queue, queue.position, { time: queue.resumeAt === null ? null : resumeTime(target, queue.resumeAt) });
   }
 
   /** Plays one item now, and the rest of the queue after it. */
